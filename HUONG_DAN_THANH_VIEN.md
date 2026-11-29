@@ -1,21 +1,21 @@
 # Tài khoản thành viên
 
-## Tính năng đã bổ sung
-- Màn hình đăng nhập có nút chuyển sang tạo tài khoản thành viên.
-- Thành viên đăng ký bằng họ tên, email và mật khẩu (tối thiểu 8 ký tự); số điện thoại không bắt buộc.
-- Tài khoản mới luôn nhận role `CUSTOMER`; không cho người đăng ký tự chọn quyền quản trị.
-- Sau khi đăng ký thành công, quay lại đăng nhập bằng tài khoản vừa tạo.
+## Đăng nhập trên máy chạy Docker
 
-## Chạy thử local
-1. Khởi động PostgreSQL và backend theo `HUONG_DAN_CHAY.md`.
-2. Đảm bảo đã chạy `database/schema.sql` và `database/seed.sql` để có các role.
-3. Chạy web-admin bằng `npm run dev` trong thư mục `web-admin`.
-4. Mở trang web, chọn **Chưa có tài khoản? Đăng ký thành viên**.
+1. Mở PowerShell ở thư mục gốc `Java-2026`. Chuẩn bị file `.env` theo [hướng dẫn chạy](HUONG_DAN_CHAY.md), rồi chạy `docker compose up -d --build`.
+2. Chạy `docker compose ps`. Khi Backend báo `healthy` và Web báo `Up`, mở [giao diện Web](http://localhost:3000).
+3. Nhập email theo vai trò và mật khẩu hiện tại của tài khoản, rồi chọn **Đăng nhập**. Chọn **Đăng xuất** trước khi thử vai trò khác.
+
+| Vai trò | Email |
+|---|---|
+| Admin | `admin@mushroom.local` |
+| Operator | `operator@mushroom.local` |
+| Customer | `customer@mushroom.local` |
+
+## Đăng ký tài khoản khách hàng
+
+Trên Web, chọn **Đăng ký Khách hàng**. Nhập họ tên, email, mật khẩu (ít nhất 6 ký tự) và xác nhận mật khẩu. Chọn **Đăng ký tài khoản Khách hàng**. Khi đăng ký thành công, Web tự đăng nhập và mở Cổng Khách thuê.
 
 ## Đưa lên mạng
-Đây là mã nguồn đã sửa, chưa tự động được xuất bản lên Internet. Khi deploy:
-- Backend: đặt `DATABASE_URL`, `JWT_SECRET` (chuỗi bí mật ngẫu nhiên dài) và `CORS_ORIGIN` là URL web production.
-- Frontend Vercel: đặt `VITE_API_URL` thành URL backend production kèm `/api`, ví dụ `https://ten-backend.onrender.com/api`.
-- Chạy schema và seed trên database production trước lần đăng nhập đầu tiên.
-- Không commit `.env` hoặc mật khẩu thật lên GitHub.
-- Đổi mật khẩu admin demo trước khi public hệ thống.
+
+Cấu hình `DATABASE_URL`, `JWT_SECRET` và `CORS_ORIGIN` cho Backend. Khi build Web, đặt `VITE_API_URL` theo địa chỉ Backend đã triển khai. Giữ file `.env` và thông tin xác thực ngoài Git. Xem [hướng dẫn triển khai](DEPLOY_ONLINE.md).

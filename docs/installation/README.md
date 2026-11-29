@@ -1,10 +1,15 @@
 # Installation
 
-Use the root `README.md` and `HUONG_DAN_CHAY.md` as the current Windows setup instructions.
+Start Docker Desktop in Linux container mode and open PowerShell in the repository root. For a new installation, configure PostgreSQL in the root `.env` before starting the services. For an existing installation, keep the settings that match its database.
 
-1. Start PostgreSQL with `docker compose up -d postgres` from the repository root.
-2. On a new Docker volume, Compose applies `database/schema.sql` and `database/seed.sql` once. Do not rerun them against an existing database.
-3. Copy each `.env.example` only when its local `.env` does not exist, then configure private values locally.
-4. Run `npm ci` and `npm run dev` in `backend`, then `npm ci` and `npm run dev` in `web-admin`.
-5. Create an administrator only when required and only after confirming the local target database.
-6. Flutter requires its SDK, `flutter pub get`, `flutter analyze`, and `flutter run`.
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Configure .env before the first startup.
+docker compose up -d --build
+docker compose ps
+Invoke-RestMethod http://localhost:5001/health
+```
+
+Wait for `postgres` and `backend` to report `healthy` and for `frontend` to be running. Open the [Web app](http://localhost:3000) and enter your role's email and current password. See the [README](../../README.md) for the three email addresses and [Windows setup guide](../../HUONG_DAN_CHAY.md) for troubleshooting.
+
+PostgreSQL applies `database/schema.sql` and `database/seed.sql` when it initializes an empty data directory. Keep the existing `backend-java_pgdata` volume when restarting or rebuilding. For the optional Flutter client, follow the mobile instructions in the root README.

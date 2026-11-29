@@ -1,27 +1,6 @@
 import React, { useState } from 'react';
 import api, { saveAuthSession } from '../../services/api';
 
-const QUICK_LOGIN_ACCOUNTS = [
-  {
-    role: 'Admin',
-    email: 'admin@mushroom.local',
-    password: 'Admin@123456',
-    badgeClass: 'bg-purple-100 text-purple-700',
-  },
-  {
-    role: 'Operator',
-    email: 'operator@mushroom.local',
-    password: 'Operator@123456',
-    badgeClass: 'bg-blue-100 text-blue-700',
-  },
-  {
-    role: 'Customer',
-    email: 'customer@mushroom.local',
-    password: 'Customer@123456',
-    badgeClass: 'bg-emerald-100 text-emerald-700',
-  },
-];
-
 export default function AuthPage({
   onLoginSuccess,
   initialNotice = '',
@@ -37,13 +16,11 @@ export default function AuthPage({
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
-  const [quickLoadingRole, setQuickLoadingRole] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState(initialNotice);
 
-  const performLogin = async (loginEmail, loginPassword, roleLabel = '') => {
+  const performLogin = async (loginEmail, loginPassword) => {
     setLoading(true);
-    setQuickLoadingRole(roleLabel);
     setErrorMsg('');
     setInfoMsg('');
     try {
@@ -54,15 +31,7 @@ export default function AuthPage({
       setErrorMsg(err.message || 'Đăng nhập thất bại.');
     } finally {
       setLoading(false);
-      setQuickLoadingRole('');
     }
-  };
-
-  const handleQuickLogin = async (acc) => {
-    if (loading) return;
-    setEmail(acc.email);
-    setPassword(acc.password);
-    await performLogin(acc.email, acc.password, acc.role);
   };
 
   const handleLoginSubmit = async (e) => {
@@ -214,42 +183,8 @@ export default function AuthPage({
                 disabled={loading}
                 className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-sm transition cursor-pointer"
               >
-                {loading && !quickLoadingRole ? 'Đang xác thực...' : 'Đăng nhập'}
+                {loading ? 'Đang xác thực...' : 'Đăng nhập'}
               </button>
-
-              <div className="pt-3 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-700 mb-2">
-                  Đăng nhập nhanh (1-click)
-                </p>
-                <div className="space-y-1.5">
-                  {QUICK_LOGIN_ACCOUNTS.map((acc) => {
-                    const isBusy = quickLoadingRole === acc.role;
-                    return (
-                      <button
-                        key={acc.email}
-                        type="button"
-                        disabled={loading}
-                        onClick={() => handleQuickLogin(acc)}
-                        className="w-full text-left px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-60 text-xs transition cursor-pointer flex flex-wrap items-center justify-between gap-1.5"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${acc.badgeClass}`}
-                          >
-                            {acc.role}
-                          </span>
-                          <span className="font-medium text-slate-800 truncate">
-                            {acc.email}
-                          </span>
-                        </div>
-                        <span className="font-mono text-[11px] text-slate-600">
-                          {isBusy ? 'Đang đăng nhập...' : acc.password}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </form>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">

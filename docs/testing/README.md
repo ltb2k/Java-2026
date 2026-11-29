@@ -1,7 +1,8 @@
 # Testing checklist
 
-From `backend`, run `npm test`. The database integration test is intentionally skipped unless an explicitly approved local `auth_test` database is configured.
+Run these commands from the repository root.
 
-From `web-admin`, run `npm run build`.
-
-For manual API checks, use a disposable local account and verify `/api/health`, registration, login, `/api/auth/me`, customer ownership of trays/progress/harvests/sensors, and an expired token. Do not use a production database for tests.
+- **Backend tests** — With Java 21 and Maven installed, run `mvn -f backend-java/pom.xml test`. The Spring Boot tests use the `test` profile and an in-memory H2 database.
+- **Web build** — Run `docker compose build frontend` to build the React production bundle and its Nginx image.
+- **Manual checks** — Start the local stack following the [setup guide](../../HUONG_DAN_CHAY.md). Check [Backend health](http://localhost:5001/health). Open the [Web app](http://localhost:3000), enter each role's email from the [README](../../README.md) and its current password, and confirm the displayed role. Sign out between accounts.
+- **API coverage** — On a disposable test database, verify registration, login, `/api/auth/me`, customer access to their own trays, progress, harvests and sensor readings, and rejection of an expired token.

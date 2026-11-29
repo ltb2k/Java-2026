@@ -55,33 +55,25 @@ Java-2026/
 
 ## 🚀 Chạy Toàn Bộ Hệ Thống Bằng Docker (Khuyên Dùng)
 
-### Yêu Cầu Trên Windows
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (đang chạy)
-- [Git](https://git-scm.com/downloads)
+Mở Docker Desktop ở chế độ Linux containers. Trong PowerShell, chuyển đến thư mục gốc `Java-2026` chứa `docker-compose.yml`, `backend-java/` và `frontend-web/`. Các lệnh Compose bên dưới đều chạy từ đây.
 
-### 1. Clone & Tạo File `.env` (PowerShell)
+### 1. Chuẩn bị cấu hình
 
 ```powershell
-git clone https://github.com/ltb2k/Java-2026.git
-cd Java-2026
-
-# Tạo file .env ở thư mục gốc từ .env.example
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Mở `.env` và điền mật khẩu PostgreSQL (hoặc dùng giá trị mặc định trong `docker-compose.yml` khi chạy local):
+Khi cài mới, thiết lập `POSTGRES_PASSWORD` trong `.env`. Nếu dùng lại volume PostgreSQL, giữ cấu hình khớp với cơ sở dữ liệu hiện tại.
 
-```env
-POSTGRES_PASSWORD=mushroom123
-```
-
-### 2. Khởi Động Toàn Bộ Stack
+### 2. Khởi động và kiểm tra
 
 ```powershell
 docker compose up -d --build
+docker compose ps
+Invoke-RestMethod http://localhost:5001/health
 ```
 
-Thứ tự khởi động tự động: **`mushroom-postgres` (healthy) → `mushroom-mosquitto` → `mushroom-backend-java` (healthy) → `mushroom-frontend-web`**.
+Backend khởi động khi PostgreSQL báo `healthy` và Mosquitto đã chạy. Web khởi động sau khi Backend báo `healthy`. Khi API sẵn sàng, `/health` trả về `status` bằng `ok`.
 
 ### 3. Địa Chỉ Truy Cập Hệ Thống
 
@@ -97,50 +89,7 @@ Thứ tự khởi động tự động: **`mushroom-postgres` (healthy) → `mus
 
 ---
 
-## 🔧 Chạy Riêng Từng Thành Phần (Development Trên Windows)
-
-### 1. Khởi Động Database & MQTT (qua Docker)
-
-```powershell
-docker compose up -d postgres mosquitto
-```
-
-### 2. Backend Java Spring Boot
-
-**Yêu cầu:** Java 21 (JDK), Maven 3.9+
-
-```powershell
-# Tạo file .env cho backend-java từ mẫu
-Copy-Item backend-java\.env.example backend-java\.env
-
-# Build JAR và chạy
-cd backend-java
-mvn clean package -DskipTests
-java -jar target\backend-java-2.0.0.jar
-```
-
-> Lưu ý: `backend-java\.env.example` mặc định cấu hình `PORT=5001` và `DATABASE_URL=jdbc:postgresql://localhost:5433/mushroom_iot`. Nếu chạy kèm MQTT trên máy local, đặt `MQTT_BROKER_URL=tcp://localhost:1883`.
-
-### 3. Frontend React + Vite
-
-**Yêu cầu:** Node.js 20+
-
-```powershell
-cd frontend-web
-npm install
-npm run dev
-# Truy cập: http://localhost:5173
-# Vite tự proxy /api -> http://localhost:5001
-```
-
-Build production:
-
-```powershell
-cd frontend-web
-npm run build
-```
-
-### 4. Mobile Flutter
+## 📱 Chạy Mobile Flutter với Backend Docker
 
 **Yêu cầu:** Flutter SDK 3.x, Android Studio / Android Emulator (hoặc thiết bị Android thật cùng mạng LAN)
 
@@ -157,15 +106,15 @@ flutter run --dart-define=API_URL=http://<LAN_IP>:5001/api
 
 ---
 
-## 🔑 Tài Khoản Demo (Đã Xác Minh Với PostgreSQL & BCrypt)
+## Đăng nhập trên Web
 
-| Vai trò (`Role`) | Email | Mật khẩu demo | Phạm vi quyền |
-|---|---|---|---|
-| `ADMIN` | `admin@mushroom.local` | `Admin@123456` | Toàn quyền: quản lý tài khoản, gói thuê, phòng, khay, thiết bị, thu hoạch, cảnh báo |
-| `OPERATOR` | `operator@mushroom.local` | `Operator@123456` | Quản lý phòng, khay, thiết bị IoT, ngưỡng môi trường, sinh trưởng, thu hoạch, duyệt thuê |
-| `CUSTOMER` | `customer@mushroom.local` | `Customer@123456` | Xem gói thuê, gửi yêu cầu thuê, liên kết mã khay, theo dõi khay & môi trường của mình |
+Mở [Web trên máy chạy Docker](http://localhost:3000), nhập email theo vai trò và mật khẩu hiện tại của tài khoản, rồi chọn **Đăng nhập**.
 
-> Khi chạy Frontend ở chế độ **development** (`npm run dev` tại `http://localhost:5173`), màn hình đăng nhập hiển thị sẵn khối **Tài khoản đăng nhập nhanh** để tự động điền email và mật khẩu. Trong bản **production** (`http://localhost:3000`), khối này được ẩn để đảm bảo an toàn.
+| Vai trò | Email | Phạm vi sử dụng |
+|---|---|---|
+| Admin | `admin@mushroom.local` | Quản lý tài khoản, gói thuê và vận hành trang trại |
+| Operator | `operator@mushroom.local` | Quản lý phòng, khay, thiết bị, thu hoạch và yêu cầu thuê |
+| Customer | `customer@mushroom.local` | Xem gói thuê, gửi yêu cầu và theo dõi khay của mình |
 
 ---
 
@@ -248,13 +197,7 @@ docker exec mushroom-mosquitto mosquitto_pub -h localhost -t "mushroom/telemetry
 
 ## 🛠️ Xử Lý Lỗi Thường Gặp Trên Windows
 
-1. **Port `5433`, `5001`, `3000` hoặc `1883` đã bị chiếm:**
-   - Kiểm tra tiến trình đang chiếm port: `netstat -ano | Select-String ":5001|:5433|:3000|:1883"`
-   - Nếu có stack Docker cũ của dự án đang chạy từ `backend-java/`, dừng stack cũ (không dùng `-v` để giữ nguyên dữ liệu): `docker compose -p backend-java down` rồi chạy lại `docker compose up -d`.
-2. **Mất dữ liệu hoặc muốn giữ nguyên PostgreSQL khi restart:**
-   - Tuyệt đối **không** chạy `docker compose down -v` vì `-v` sẽ xóa volume `backend-java_pgdata`. Chỉ dùng `docker compose down` hoặc `docker compose restart`.
-3. **Frontend báo không kết nối được Backend khi chạy `npm run dev`:**
-   - Đảm bảo `mushroom-backend-java` đang chạy tại `http://localhost:5001/health` (hoặc chạy `java -jar target\backend-java-2.0.0.jar`).
+Xem các bước kiểm tra cổng, đọc log và khởi động lại trong [hướng dẫn chạy bằng Docker Compose](HUONG_DAN_CHAY.md).
 
 ---
 

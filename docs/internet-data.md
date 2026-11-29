@@ -1,5 +1,7 @@
 # Dữ liệu Internet và media tham khảo
 
+Tài liệu lưu lại thiết kế dữ liệu thời tiết và media của backend cũ. Các API và thông số bên dưới thuộc thiết kế đó. Để chạy Backend Spring Boot và Web hiện tại, xem [hướng dẫn Docker Compose](../HUONG_DAN_CHAY.md).
+
 ## Phân loại bắt buộc
 
 - `OUTDOOR_WEATHER`: thời tiết ngoài trời từ Open-Meteo. Không phải số đo trong phòng trồng.
@@ -8,7 +10,7 @@
 - `REFERENCE_IMAGE`: ảnh minh họa có ghi nguồn và giấy phép.
 - `THIẾT BỊ`: chỉ xuất hiện khi backend nhận dữ liệu từ thiết bị đã xác thực.
 
-## Nguồn đang tích hợp
+## Nguồn trong thiết kế cũ
 
 | Nội dung | Nguồn | Điều kiện sử dụng |
 |---|---|---|
@@ -18,7 +20,7 @@
 | Ảnh nấm bào ngư | Wikimedia Commons — https://commons.wikimedia.org/wiki/File:Pleurotus_ostreatus_109117645.jpg | CC0 1.0; vẫn giữ attribution/source URL trong UI. |
 | Hướng dẫn trồng nấm | Penn State Extension — https://extension.psu.edu/forage-and-food-crops/mushrooms/production-and-harvesting | Là tài liệu tham khảo, không tự động thay thế ngưỡng điều khiển thiết bị. |
 
-## API nội bộ
+## API của backend cũ
 
 Mọi endpoint yêu cầu JWT hợp lệ:
 
@@ -27,12 +29,8 @@ Mọi endpoint yêu cầu JWT hợp lệ:
 - `GET /api/reference/media`
 - `GET /api/reference/cultivation-guides`
 
-Không đưa API key vào frontend. Open-Meteo và NASA POWER hiện không cần key cho luồng đang dùng. Nếu đổi sang nguồn cần key, chỉ cấu hình ở backend `.env` và không commit file này.
+Giữ API key phía máy chủ khi tích hợp nguồn dữ liệu cần xác thực.
 
 ## Khi không có phần cứng
 
 Không nhập dữ liệu giả vào `sensor_readings`. UI phải hiện `CHƯA KẾT NỐI THIẾT BỊ` cho nhiệt độ, độ ẩm và CO2 trong phòng. Video Internet luôn có nhãn `VIDEO INTERNET`; camera vật lý không có stream luôn có nhãn `CHƯA KẾT NỐI`.
-
-## Cấu hình vị trí thời tiết
-
-Backend dùng mặc định tọa độ TP.HCM để demo. Có thể đặt `WEATHER_LATITUDE`, `WEATHER_LONGITUDE` và `WEATHER_TIMEZONE` trong `backend/.env` cho vị trí farm. Đây không phải secret, nhưng file `.env` vẫn không được commit.
