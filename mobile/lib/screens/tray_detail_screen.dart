@@ -1,128 +1,177 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../services/api_service.dart';
+import '../widgets/customer_widgets.dart';
 
 class TrayDetailScreen extends StatefulWidget {
   final Map<String, dynamic> tray;
-  final Map<String, dynamic>? sensors;
-
-  const TrayDetailScreen({super.key, required this.tray, this.sensors});
-
+  const TrayDetailScreen({super.key, required this.tray});
   @override
   State<TrayDetailScreen> createState() => _TrayDetailScreenState();
 }
 
 class _TrayDetailScreenState extends State<TrayDetailScreen> {
-  final _api = ApiService();
-  late Future<List<dynamic>> _logsFuture;
-
+  final api = ApiService.instance;
+  late Future<Map<String, dynamic>> trayFuture;
   @override
   void initState() {
     super.initState();
-    final trayId = (widget.tray['id'] as num).toInt();
-    _logsFuture = _api.growthLogs(trayId);
+    trayFuture = api.tray((widget.tray['id'] as num).toInt());
+  }
+
+  Future<void> reload() async {
+    setState(() => trayFuture = api.tray((widget.tray['id'] as num).toInt()));
+    try {
+      await trayFuture;
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text('Khay ${widget.tray['code']}'),
+      actions: [
+        IconButton(
+          onPressed: reload,
+          tooltip: 'Làm mới',
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: FutureBuilder<Map<String, dynamic>>(
+      future: trayFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return LoadError(error: snapshot.error!, retry: reload);
+        }
+        final tray = snapshot.data!;
+        return TrayContent(key: ObjectKey(tray), tray: tray, reload: reload);
+      },
+    ),
+  );
+}
+
+class TrayContent extends StatefulWidget {
+  final Map<String, dynamic> tray;
+  final Future<void> Function() reload;
+  const TrayContent({super.key, required this.tray, required this.reload});
+  @override
+  State<TrayContent> createState() => _TrayContentState();
+}
+
+class _TrayContentState extends State<TrayContent> {
+  late Future<Map<String, dynamic>>? sensors;
+  late Future<List<dynamic>> logs;
+  @override
+  void initState() {
+    super.initState();
+    final room = widget.tray['room_id'] as num?;
+    sensors = room == null
+        ? null
+        : ApiService.instance.latestSensors(roomId: room.toInt());
+    logs = ApiService.instance.growthLogs((widget.tray['id'] as num).toInt());
   }
 
   @override
   Widget build(BuildContext context) {
     final tray = widget.tray;
-    final temp = widget.sensors?['temperature']?['value'];
-    final hum = widget.sensors?['humidity']?['value'];
-    final light = widget.sensors?['light']?['value'];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Khay ${tray['code'] ?? ''}'),
-        backgroundColor: const Color(0xFF2E7D32),
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
+    return RefreshIndicator(
+      onRefresh: widget.reload,
+      child: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Thông số môi trường từ Backend IoT',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Row(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildSensorCard('Nhiệt độ', '${temp ?? '--'}°C', Icons.thermostat, Colors.orange),
-                const SizedBox(width: 10),
-                _buildSensorCard('Độ ẩm', '${hum ?? '--'}%', Icons.water_drop, Colors.blue),
-                const SizedBox(width: 10),
-                _buildSensorCard('Ánh sáng', '${light ?? '--'} lux', Icons.light_mode, Colors.teal),
+                Text(
+                  '${tray['mushroom_variety'] ?? 'Nấm'}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text('Phòng: ${tray['room_name'] ?? 'Chưa phân bổ'}'),
+                Text('Giai đoạn: ${stageLabel(tray['growth_stage'])}'),
+                Text(
+                  'Ngày ${tray['growth_day'] ?? 0}/${tray['growth_total_days'] ?? '—'}',
+                ),
               ],
             ),
-            const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Loại nấm: ${tray['mushroom_variety'] ?? ''}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 6),
-                    Text('Phòng: ${tray['room_name'] ?? ''}'),
-                    Text('Giai đoạn: ${tray['growth_stage'] ?? ''}'),
-                    Text('Ngày tuổi: ${tray['growth_day'] ?? 0} / ${tray['growth_total_days'] ?? 30} ngày'),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Nhật ký sinh trưởng',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            FutureBuilder<List<dynamic>>(
-              future: _logsFuture,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+          ),
+          Text(
+            'Môi trường phòng',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          if (sensors == null)
+            const Text('Khay chưa có phòng để theo dõi cảm biến.')
+          else
+            FutureBuilder<Map<String, dynamic>>(
+              future: sensors,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
                 }
-                if (snap.hasError) {
-                  return Text('Không tải được nhật ký: ${snap.error}');
-                }
-                final logs = snap.data ?? [];
-                if (logs.isEmpty) {
-                  return const Text('Chưa có nhật ký chuyển giai đoạn.');
-                }
-                return Column(
-                  children: logs.map((l) {
-                    final item = Map<String, dynamic>.from(l as Map);
-                    return Card(
-                      child: ListTile(
-                        title: Text('${item['previous_stage'] ?? '—'} → ${item['new_stage'] ?? ''}'),
-                        subtitle: Text('${item['notes'] ?? ''}'),
+                if (snapshot.hasError) {
+                  return LoadError(
+                    error: snapshot.error!,
+                    retry: () => setState(
+                      () => sensors = ApiService.instance.latestSensors(
+                        roomId: (tray['room_id'] as num).toInt(),
                       ),
-                    );
-                  }).toList(),
-                );
+                    ),
+                  );
+                }
+                return SensorPanel(data: snapshot.data ?? {});
               },
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSensorCard(String title, String val, IconData icon, Color color) {
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(height: 6),
-              Text(val, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            ],
+          const SizedBox(height: 24),
+          Text(
+            'Nhật ký sinh trưởng',
+            style: Theme.of(context).textTheme.titleLarge,
           ),
-        ),
+          const SizedBox(height: 12),
+          FutureBuilder<List<dynamic>>(
+            future: logs,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const LinearProgressIndicator();
+              }
+              if (snapshot.hasError) {
+                return LoadError(
+                  error: snapshot.error!,
+                  retry: () => setState(
+                    () => logs = ApiService.instance.growthLogs(
+                      (tray['id'] as num).toInt(),
+                    ),
+                  ),
+                );
+              }
+              final items = snapshot.data ?? [];
+              if (items.isEmpty) {
+                return const Text('Chưa có nhật ký sinh trưởng.');
+              }
+              return Column(
+                children: [
+                  for (final item in items)
+                    SectionCard(
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.timeline),
+                        title: Text(stageLabel(item['stage'])),
+                        subtitle: Text(
+                          '${item['notes'] ?? ''}\n${item['recorder_name'] ?? ''} • ${dateLabel(item['created_at'])}',
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
