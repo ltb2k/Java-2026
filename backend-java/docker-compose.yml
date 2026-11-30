@@ -1,3 +1,5 @@
+# Backend-only stack. Run with --env-file ../.env from backend-java/.
+# Stop the root stack first: both configurations share container names and data.
 name: mushroom-iot
 
 services:
@@ -35,8 +37,8 @@ services:
       - /bin/sh
       - -c
       - |
-        echo -e "listener 1883\nallow_anonymous true\nlistener 9001\nprotocol websockets" > /mosquitto-no-auth.conf
-        /usr/sbin/mosquitto -c /mosquitto-no-auth.conf
+        printf 'listener 1883\nallow_anonymous true\nlistener 9001\nprotocol websockets\n' > /mosquitto-no-auth.conf
+        exec /usr/sbin/mosquitto -c /mosquitto-no-auth.conf
     networks:
       - mushroom-network
 
@@ -54,8 +56,9 @@ services:
       DATABASE_USER: mushroom
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-mushroom123}
       JWT_SECRET: ${JWT_SECRET:-GodQvW25J10IZ8rSAckQEcG6qe7E9Vw0fW8p6AqcFCFNnl7JFSmaBBNRq8mg9s9y}
-      CORS_ORIGIN: http://localhost:5173,http://localhost:3000,http://127.0.0.1:3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:3000,http://127.0.0.1:3000}
       MQTT_BROKER_URL: tcp://mosquitto:1883
+      DEMO_ACCOUNTS_ENABLED: ${DEMO_ACCOUNTS_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy
@@ -63,6 +66,12 @@ services:
         condition: service_started
     networks:
       - mushroom-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:5001/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 networks:
   mushroom-network:

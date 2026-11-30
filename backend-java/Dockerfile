@@ -4,7 +4,7 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline -B
 COPY src ./src
-RUN mvn clean package -DskipTests
+RUN mvn -B clean package -DskipTests
 
 # ── Runtime Stage ──
 FROM eclipse-temurin:21-jre-alpine
@@ -13,6 +13,5 @@ COPY --from=build /app/target/*.jar app.jar
 EXPOSE 5001
 
 ENV PORT=5001
-ENV SPRING_PROFILES_ACTIVE=prod
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
