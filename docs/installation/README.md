@@ -1,15 +1,18 @@
-# Installation
+# Cài đặt
 
-Start Docker Desktop in Linux container mode and open PowerShell in the repository root. For a new installation, configure PostgreSQL in the root `.env` before starting the services. For an existing installation, keep the settings that match its database.
+Dùng stack hiện tại: PostgreSQL + Mosquitto + `backend-java/` + `frontend-web/`. Chạy từ thư mục gốc repo:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-# Configure .env before the first startup.
+# Điền POSTGRES_PASSWORD trong .env nếu cài mới.
+docker compose config --quiet
 docker compose up -d --build
 docker compose ps
 Invoke-RestMethod http://localhost:5001/health
 ```
 
-Wait for `postgres` and `backend` to report `healthy` and for `frontend` to be running. Open the [Web app](http://localhost:3000) and enter your role's email and current password. See the [README](../../README.md) for the three email addresses and [Windows setup guide](../../HUONG_DAN_CHAY.md) for troubleshooting.
+Mở [Web](http://localhost:3000). Đọc [hướng dẫn đầy đủ](../../HUONG_DAN_CHAY.md) về database hiện có, LAN, cập nhật và xử lý lỗi; [README](../../README.md) có tài khoản demo.
 
-PostgreSQL applies `database/schema.sql` and `database/seed.sql` when it initializes an empty data directory. Keep the existing `backend-java_pgdata` volume when restarting or rebuilding. For the optional Flutter client, follow the mobile instructions in the root README.
+Schema/seed chỉ tự nạp trên volume trống. Volume `backend-java_pgdata` cần được giữ khi cập nhật. Database legacy UUID không chuyển đổi tự động thành schema Java.
+
+Chạy riêng từng module: [backend](../../backend-java/README.md), [Web](../../frontend-web/README.md), [Mobile](../../mobile/README.md). Các hướng dẫn tập trung vào máy cục bộ và mạng LAN.

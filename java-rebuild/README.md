@@ -1,92 +1,18 @@
-# Mushroom IoT - Java-2026
+# Bản Node.js cũ — chỉ để tham khảo
 
-Clean rebuild for the Smart Mushroom Cultivation Management System.
+Thư mục này lưu phiên bản Express/PostgreSQL + React trước backend Java. Không nằm trong stack Docker hiện tại trên `develop`. Để chạy dự án chính, dùng [README gốc](../README.md) và [hướng dẫn Docker](../HUONG_DAN_CHAY.md).
 
-## Stack
-- Backend: Node.js + ExpressJS + PostgreSQL + JWT
-- Web Admin: ReactJS + Vite
-- IoT: ESP32 sample firmware
-- Database: PostgreSQL
-- API: RESTful
+## Nội dung
 
-## 1. Start PostgreSQL
+- `backend/`: Express, JWT, route auth/dashboard/sensors/devices/trays/alerts; mặc định cổng 5000.
+- `web-admin/`: React/Vite, mặc định API `http://localhost:5000/api`.
+- `database/`: schema/seed cũ của bản Express; không thay thế SQL hiện tại ở gốc repo.
+- `mobile/`, `iot/esp32/`: tài liệu khởi tạo cũ, không phải ứng dụng Flutter đang dùng ở `../mobile/`.
 
-From the project root:
+## Nếu cần chạy riêng bản lưu trữ
 
-```powershell
-docker compose up -d
-docker compose ps
-```
+Dùng database/volume thử nghiệm riêng và dừng stack hiện tại trước. Compose trong thư mục này chỉ chạy PostgreSQL: host **5433**, container 5432, user/password `postgres/postgres`, DB `mushroom_iot`. Tên container `mushroom-postgres` trùng với stack gốc.
 
-PostgreSQL runs on `localhost:5432`.
+`.env.example` của backend cũ còn ghi host port 5432; nếu chạy với Compose tại đây phải đổi `DATABASE_URL=postgresql://postgres:postgres@localhost:5433/mushroom_iot`. Cài dependency và chạy các lệnh trong đúng thư mục `java-rebuild/backend`, không tạo thư mục `backend/` ở gốc repo.
 
-If you changed the database files and want a completely fresh database:
-
-```powershell
-docker compose down -v
-docker compose up -d
-```
-
-## 2. Start Backend
-
-```powershell
-cd backend
-copy .env.example .env
-npm install
-npm run dev
-```
-
-Backend: http://localhost:5000
-
-Health check: http://localhost:5000/
-
-## 3. Create admin
-
-In another terminal:
-
-```powershell
-cd backend
-npm run create-admin
-```
-
-Default account:
-- Email: admin@mushroom.local
-- Password: Admin@123
-
-## 4. Start Web Admin
-
-```powershell
-cd web-admin
-npm install
-npm run dev
-```
-
-Open the URL printed by Vite, normally:
-http://localhost:5173
-
-Login with the admin account above.
-
-## 5. API
-- POST `/api/auth/login`
-- GET `/api/dashboard/summary`
-- GET `/api/sensors/history`
-- GET `/api/devices`
-- POST `/api/devices/:id/toggle`
-- GET `/api/trays`
-- GET `/api/alerts`
-
-## 6. Project structure
-
-```text
-java/
-├─ backend/
-├─ database/
-├─ web-admin/
-├─ mobile/
-├─ iot/
-├─ docs/
-├─ docker-compose.yml
-└─ README.md
-```
-
-This rebuild intentionally keeps backend, database, web, mobile and IoT as separate packages so the project can grow without mixing responsibilities.
+Script `npm run create-admin` thuộc riêng backend cũ; nó đặt lại tài khoản demo với mật khẩu ghi cứng trong script. Không chạy script đó trên database dùng chung/production hoặc dùng nó cho bản Java. Hướng dẫn chi tiết cũ không phải bằng chứng chức năng hiện tại đã hoàn thành.

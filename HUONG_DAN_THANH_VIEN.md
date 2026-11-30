@@ -1,21 +1,25 @@
-# Tài khoản thành viên
+# Hướng dẫn thành viên
 
-## Đăng nhập trên máy chạy Docker
+## Bắt đầu
 
-1. Mở PowerShell ở thư mục gốc `Java-2026`. Chuẩn bị file `.env` theo [hướng dẫn chạy](HUONG_DAN_CHAY.md), rồi chạy `docker compose up -d --build`.
-2. Chạy `docker compose ps`. Khi Backend báo `healthy` và Web báo `Up`, mở [giao diện Web](http://localhost:3000).
-3. Nhập email theo vai trò và mật khẩu hiện tại của tài khoản, rồi chọn **Đăng nhập**. Chọn **Đăng xuất** trước khi thử vai trò khác.
+Chạy stack theo [hướng dẫn Docker](HUONG_DAN_CHAY.md), mở [Web cục bộ](http://localhost:3000) hoặc `http://<LAN_IP>:3000`. Tài khoản demo và mật khẩu khởi tạo ở [README](README.md#tài-khoản-demo-cục-bộ); backend chỉ tạo tài khoản còn thiếu, không đổi mật khẩu cũ.
 
-| Vai trò | Email |
+## Vai trò và luồng sử dụng
+
+| Vai trò | Công việc |
 |---|---|
-| Admin | `admin@mushroom.local` |
-| Operator | `operator@mushroom.local` |
-| Customer | `customer@mushroom.local` |
+| ADMIN | Tài khoản, gói thuê và toàn bộ nghiệp vụ vận hành |
+| OPERATOR | Phòng/khay, thiết bị, ngưỡng/cảnh báo, duyệt/gán khay, sinh trưởng và thu hoạch |
+| CUSTOMER | Gói thuê, yêu cầu thuê, mã liên kết, khay của mình, môi trường/cảnh báo, hồ sơ và báo cáo |
 
-## Đăng ký tài khoản khách hàng
+Đăng ký trên Web luôn tạo CUSTOMER; Web đăng nhập sau khi đăng ký thành công. Mobile chỉ nhận tài khoản CUSTOMER.
 
-Trên Web, chọn **Đăng ký Khách hàng**. Nhập họ tên, email, mật khẩu (ít nhất 6 ký tự) và xác nhận mật khẩu. Chọn **Đăng ký tài khoản Khách hàng**. Khi đăng ký thành công, Web tự đăng nhập và mở Cổng Khách thuê.
+Luồng thuê: khách chọn gói, yêu cầu 1–5 khay → nhân viên duyệt → gán khay và cấp mã 24 giờ → khách nhập mã → hợp đồng ACTIVE. Khi kết thúc chu kỳ, nhân viên ghi kết quả và xác nhận vệ sinh; khách tải báo cáo khi `report_available=true`.
 
-## Đưa lên mạng
+Khách chỉ xem khay đang thuê và cảm biến phòng tương ứng. API cảm biến của Customer cần `room_id`. Đăng xuất trước khi thử tài khoản khác.
 
-Cấu hình `DATABASE_URL`, `JWT_SECRET` và `CORS_ORIGIN` cho Backend. Khi build Web, đặt `VITE_API_URL` theo địa chỉ Backend đã triển khai. Giữ file `.env` và thông tin xác thực ngoài Git. Xem [hướng dẫn triển khai](DEPLOY_ONLINE.md).
+## Phát triển
+
+Dùng `backend-java/`, `frontend-web/`, `mobile/`, `iot/`. `web-admin/` và `java-rebuild/` ở gốc là bản cũ, không phải Web/backend của stack hiện tại. Xem README từng module và [hướng dẫn kiểm thử](docs/testing/README.md).
+
+Backend Java mặc định chạy cổng 5001. Web Docker dùng proxy `/api`; thiết bị cùng LAN mở `http://<LAN_IP>:3000`. Xem [hướng dẫn chạy](HUONG_DAN_CHAY.md) để cấu hình cục bộ.

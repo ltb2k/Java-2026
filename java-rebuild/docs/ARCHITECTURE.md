@@ -1,26 +1,5 @@
-# Architecture
+# Kiến trúc bản lưu trữ
 
-```text
-             +--------------------+
-             | React Web Admin    |
-             | localhost:5173     |
-             +---------+----------+
-                       |
-                       | REST + JWT
-                       v
-             +--------------------+
-             | Express API       |
-             | localhost:5000    |
-             +---------+----------+
-                       |
-                       | SQL
-                       v
-             +--------------------+
-             | PostgreSQL        |
-             | localhost:5432    |
-             +--------------------+
+`java-rebuild/web-admin` (Vite 5173) → `java-rebuild/backend` (Express 5000) → PostgreSQL (host 5433 nếu dùng Compose trong java-rebuild, container 5432).
 
-ESP32 sensors -> REST sensor endpoint -> PostgreSQL
-Flutter customer app -> REST API -> PostgreSQL
-Camera -> RTSP/HLS gateway -> Web/Mobile
-```
+Đây là kiến trúc cũ, không phải stack Java hiện tại. Kiến trúc đang dùng xem [docs/architecture](../../docs/architecture/README.md). Mobile/IoT trong bản lưu trữ là kế hoạch/placeholder, không đại diện cho tính năng hoàn chỉnh.

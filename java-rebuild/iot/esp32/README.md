@@ -1,20 +1,5 @@
-# ESP32 IoT
+# ESP32 trong bản lưu trữ
 
-This folder is a starter firmware package.
+Đây là tài liệu khởi tạo cho backend Express cũ ở `java-rebuild/backend/`, không phải firmware MQTT hoàn chỉnh.
 
-Target flow:
-
-ESP32 -> Wi-Fi -> POST http://<PC-IP>:5000/api/sensors
-
-JSON example:
-
-```json
-{
-  "tray_id": 1,
-  "sensor_type": "TEMPERATURE",
-  "value": 25.8
-}
-```
-
-The backend endpoint requires a JWT token in the current secure version.
-For real ESP32 deployment, use a device-token or MQTT credential instead of putting an administrator password in firmware.
+Hợp đồng tích hợp Java hiện tại, topic telemetry/lệnh/ACK và tình trạng sketch DHT22 được mô tả tại [IoT README chính](../../../iot/README.md). Java dùng cổng 5001, prefix `/api` và ID số; không áp dụng URL port 5000 trong tài liệu cũ cho stack hiện tại.

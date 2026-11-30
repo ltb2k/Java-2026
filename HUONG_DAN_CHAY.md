@@ -1,63 +1,84 @@
-# Chạy Java-2026 bằng Docker Compose trên Windows
+# Chạy Java-2026 bằng Docker Compose
 
-## 1. Chuẩn bị tại thư mục gốc
+## Chuẩn bị
 
-Mở Docker Desktop ở chế độ Linux containers. Mở PowerShell tại thư mục `Java-2026` chứa `docker-compose.yml`, `backend-java/`, `frontend-web/` và `database/`. Chạy các lệnh dưới đây trong cùng thư mục.
+Bật Docker Desktop ở chế độ Linux containers. Mở PowerShell tại thư mục gốc `Java-2026`:
 
 ```powershell
 docker compose version
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Khi cài mới, đặt `POSTGRES_PASSWORD` trong file `.env` trước lần khởi động đầu tiên. Nếu đã có cơ sở dữ liệu, dùng cấu hình khớp với mật khẩu PostgreSQL hiện tại. Mật khẩu đăng nhập Web thuộc từng tài khoản ứng dụng.
+Điền `POSTGRES_PASSWORD` trong `.env` khi cài mới. Nếu dùng lại database, mật khẩu phải khớp với database đó; đổi biến môi trường không đổi mật khẩu của PostgreSQL đã khởi tạo.
 
-## 2. Khởi động và kiểm tra
+Các biến tùy chọn: `JWT_SECRET`, `CORS_ORIGIN`, `VITE_API_URL` (mặc định `/api`), `DEMO_ACCOUNTS_ENABLED`. Compose đọc `.env` ở gốc để nội suy. Chạy Java bằng Maven/JAR không tự đọc file này.
+
+## Khởi động
 
 ```powershell
+docker compose config --quiet
 docker compose up -d --build
 docker compose ps
-```
-
-Chờ `postgres` và `backend` báo `healthy`, còn `mosquitto` và `frontend` báo `Up`. Sau đó kiểm tra Backend từ PowerShell trên máy chạy Docker.
-
-```powershell
 Invoke-RestMethod http://localhost:5001/health
 ```
 
-Khi Backend sẵn sàng, phản hồi có `status` bằng `ok`. Trường `mqtt_connected` cho biết Backend đã kết nối với broker MQTT hay chưa.
+PostgreSQL và backend phải báo `healthy`; frontend và mosquitto chạy. `/health` trả `status: ok`; `mqtt_connected` xác nhận kết nối broker, không kiểm tra cảm biến/thiết bị thật.
 
-## 3. Đăng nhập trên Web
+Mở [Web](http://localhost:3000). Tài khoản demo và mật khẩu khởi tạo xem [README](README.md#tài-khoản-demo-cục-bộ). Tài khoản đã tồn tại giữ mật khẩu cũ.
 
-Mở [giao diện Web](http://localhost:3000), nhập email trong bảng và mật khẩu hiện tại của tài khoản, rồi chọn **Đăng nhập**. Để kiểm tra vai trò tiếp theo, chọn **Đăng xuất** trước khi nhập tài khoản khác.
+## Truy cập từ LAN và Mobile
 
-| Vai trò | Email | Màn hình sau khi đăng nhập |
-|---|---|---|
-| Admin | `admin@mushroom.local` | Giám sát IoT với quyền Quản trị viên |
-| Operator | `operator@mushroom.local` | Giám sát IoT với quyền Nhân viên vận hành |
-| Customer | `customer@mushroom.local` | Cổng Khách thuê |
+Web: mở `http://<LAN_IP>:3000`. Mặc định Nginx proxy `/api` về backend nên trình duyệt không gọi localhost của thiết bị người dùng.
 
-## 4. Dừng, chạy lại và cập nhật Web
+Mobile Android emulator dùng `http://10.0.2.2:5001/api`; điện thoại thật dùng `http://<LAN_IP>:5001/api`. Cho phép các cổng cần dùng qua Windows Firewall và dùng cùng mạng LAN. Flutter Web gọi thẳng API cần origin có trong `CORS_ORIGIN`; xem [Mobile README](mobile/README.md).
+
+## Dừng và cập nhật
 
 ```powershell
-# Tạm dừng các dịch vụ
 docker compose stop
-
-# Chạy lại với dữ liệu hiện có
 docker compose up -d
 
-# Sau khi sửa frontend-web, build và thay riêng container Web
+# Build lại riêng Web hoặc backend sau khi sửa mã
 docker compose up -d --no-deps --build frontend
+docker compose up -d --no-deps --build backend
+
+docker compose logs --tail 100 postgres backend mosquitto frontend
 ```
 
-PostgreSQL lưu dữ liệu tại volume `backend-java_pgdata`. Các tập lệnh `database/schema.sql` và `database/seed.sql` chỉ chạy khi PostgreSQL khởi tạo thư mục dữ liệu trống. Giữ volume này khi dừng hoặc cập nhật ứng dụng.
+`VITE_API_URL` được nhúng lúc build Web. Sửa biến này phải build lại frontend; đặt biến runtime cho Nginx không thay đổi bundle.
 
-## 5. Khi Web hoặc Backend chưa phản hồi
+## Database mới và database đã có
+
+- PostgreSQL giữ dữ liệu ở volume `backend-java_pgdata`. Hai script `database/schema.sql`, `database/seed.sql` chỉ tự chạy khi volume trống.
+- Schema hiện tại dùng ID số, khớp entity Java; seed tạo phòng, hai khay, hai gói thuê, bốn thiết bị OFFLINE và ngưỡng nhiệt độ/độ ẩm. Backend tạo user demo nếu được bật. Ngưỡng LIGHT cần được thiết lập qua Web.
+- Database Java đã có: Hibernate đang dùng `ddl-auto: update`; thay SQL init không cập nhật dữ liệu mẫu. Với database Java cũ thiếu LIGHT trong CHECK constraint, xem `database/migrations/20261130_add_light_sensor.sql`, sao lưu rồi áp dụng đúng database.
+- Database Node.js cũ có `users.id` UUID và các bảng `cultivation_rooms/cultivation_trays`: không dùng trực tiếp với Java. Cần sao lưu và chuyển đổi riêng; repo chưa có migration UUID → Integer. Để thử cài mới mà giữ volume cũ, tạo Compose override đổi tên volume sang một tên mới.
+- `20261011_add_active_rental_constraint.sql` chỉ dành cho schema Node.js cũ, không áp dụng đại trà lên Java có quan hệ nhiều khay.
+
+Không chạy `docker compose down -v` trên database cần giữ: lệnh này xóa volume dữ liệu.
+
+## Chạy riêng backend stack
+
+File `backend-java/docker-compose.yml` chỉ chạy PostgreSQL, Mosquitto và backend, không có Web:
+
+```powershell
+cd backend-java
+docker compose --env-file ../.env config --quiet
+docker compose --env-file ../.env up -d --build
+```
+
+Dừng stack gốc trước khi chuyển vì hai file dùng chung tên container, network và volume. Dịch vụ backend trong file phụ có tên `backend-java`; trong file gốc là `backend`.
+
+## Xử lý lỗi
 
 ```powershell
 docker compose ps -a
-docker compose logs --tail 50 postgres backend mosquitto frontend
+docker compose logs --tail 100 postgres backend mosquitto frontend
+netstat -ano
 ```
 
-- Nếu Backend đang chờ PostgreSQL, kiểm tra trạng thái `postgres` và log của hai dịch vụ. Nếu log báo lỗi xác thực PostgreSQL, đối chiếu cấu hình trong `.env` với cơ sở dữ liệu đang dùng.
-- Nếu Docker báo cổng đã bị chiếm, dùng `netstat -ano` để xác định tiến trình đang nghe trên cổng mà Docker nêu. Compose sử dụng các cổng máy chủ `3000` (Web), `5001` (Backend), `5433` (PostgreSQL), `1883` và `9001` (MQTT).
-- Nếu Web vẫn hiển thị giao diện cũ sau khi build, mở [Web](http://localhost:3000) và nhấn **Ctrl + F5** để tải lại.
+- Lỗi PostgreSQL authentication: đối chiếu mật khẩu trong `.env` với volume hiện có.
+- Lỗi kiểu UUID/Integer hoặc thiếu cột legacy: kiểm tra schema/database đã dùng trước đây.
+- Lỗi cổng: stack dùng 3000, 5001, 5433 (chỉ loopback), 1883 và 9001 trên máy host.
+- Web cũ sau build: Ctrl+F5. API sai địa chỉ: kiểm tra `VITE_API_URL`, build lại Web.
+- MQTT chưa nối: kiểm tra log mosquitto/backend; broker cục bộ cho phép anonymous, chỉ phù hợp môi trường phát triển tin cậy.

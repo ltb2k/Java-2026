@@ -1,136 +1,86 @@
-# Mushroom IoT Smart Farm Backend — Java Spring Boot
+# Backend Java — Mushroom IoT
 
-Hệ thống quản lý nuôi trồng nấm thông minh (Smart Mushroom IoT) – Backend Java Spring Boot 3.3.x & Java 21 LTS.
+Java 21, Maven 3.9+, Spring Boot 3.3.5; Spring Web/Security/Data JPA/Validation, PostgreSQL, JJWT 0.12.6, Paho MQTT 1.2.5 và Springdoc 2.6.0. Các phiên bản lấy từ [pom.xml](pom.xml).
 
----
+## Cấu trúc
 
-## 1. Tổng quan kiến trúc & Công nghệ
+`src/main/java/vn/edu/mushroom/` gồm `config`, `controller`, `dto/request`, `dto/response`, `entity`, `repository`, `service`, `exception`. Cấu hình chính ở `src/main/resources/application.yml`; cấu hình H2 của test ở `src/test/resources/application-test.yml`.
 
-Backend được chuyển đổi hoàn chỉnh từ Node.js/Express sang kiến trúc chuẩn enterprise của Java Spring Boot:
+Entity Java dùng ID Integer/Long. Schema khởi tạo tương ứng ở [database/schema.sql](../database/schema.sql); schema của các bản Node.js cũ không đầy đủ cho entity Java.
 
-- **Ngôn ngữ & Runtime:** Java 21 LTS
-- **Framework:** Spring Boot 3.3.5 (Spring Web, Spring Security 6, Spring Data JPA, Spring Validation)
-- **Database:** PostgreSQL (Hỗ trợ H2 in-memory cho Unit/Integration Tests)
-- **Authentication & Authorization:** JWT (JJWT 0.12.6) với Stateless Authentication Filter & RBAC (Role-Based Access Control)
-- **IoT Communication:** Eclipse Paho MQTT Client v1.2.5 (nhận telemetry từ ESP32 chu kỳ 30s, điều khiển thiết bị chấp hành với cơ chế 10s ACK Timeout)
-- **Tài liệu API:** Springdoc OpenAPI 2.6.0 (Swagger UI tại `/api/docs`)
-- **Testing:** JUnit 5, Mockito, Spring Boot Test, H2 In-Memory Database
+## Chạy cùng Docker
 
----
+Từ thư mục gốc repo:
 
-## 2. Cấu trúc thư mục
-
-```
-backend-java/
-├── pom.xml
-├── Dockerfile
-├── .env.example
-├── README.md
-└── src/
-    ├── main/
-    │   ├── java/vn/edu/mushroom/
-    │   │   ├── MushroomApplication.java
-    │   │   ├── config/             # SecurityConfig, JwtService, JwtAuthFilter, OpenApiConfig
-    │   │   ├── controller/         # Auth, User, Room, Tray, Rental, Device, Sensor, Alert, Harvest, Dashboard
-    │   │   ├── dto/                # Request & Response DTOs
-    │   │   ├── entity/             # JPA Entities (User, Room, Tray, Rental, Device, SensorReading, Alert, ...)
-    │   │   │   └── enums/          # Role, UserStatus, RoomStatus, TrayStatus, GrowthStage, SensorType, ...
-    │   │   ├── exception/          # AppException, GlobalExceptionHandler
-    │   │   ├── repository/         # 14 Spring Data JPA Repositories
-    │   │   └── service/            # Core business services & MqttService
-    │   └── resources/
-    │       ├── application.yml
-    │       └── application-test.yml
-    └── test/
-        └── java/vn/edu/mushroom/   # Unit and integration tests
-```
-
----
-
-## 3. Các module nghiệp vụ đã triển khai
-
-### 3.1. Authentication & RBAC
-- Đăng ký tài khoản khách hàng (`POST /api/auth/register`), đăng nhập trả JWT (`POST /api/auth/login`).
-- Xác minh email (`POST /api/auth/verify-email`), quản lý hồ sơ (`GET/PUT /api/auth/me`), đổi mật khẩu (`PUT /api/auth/change-password`).
-- Khóa tài khoản sau 5 lần nhập sai mật khẩu liên tiếp trong 15 phút.
-- Phân quyền: `ADMIN`, `OPERATOR`, `CUSTOMER`. Quản trị viên (`ADMIN`) kế thừa toàn bộ quyền của `OPERATOR`.
-- Khách hàng (`CUSTOMER`) được bảo vệ IDOR (chỉ xem được khay, hợp đồng, lịch sử thu hoạch và chỉ số môi trường phòng chứa khay có hợp đồng ACTIVE của mình).
-
-### 3.2. Quản lý phòng & khay trồng
-- CRUD phòng trồng (`/api/rooms`) với cơ chế lưu trữ an toàn (soft archive `isArchived = true`) khi đang có khay hoặc thiết bị liên kết, không xóa cứng gây mất dữ liệu.
-- CRUD khay trồng (`/api/trays`), kiểm tra trùng mã khay duy nhất.
-- Quản lý vòng đời sinh trưởng khay: `PREPARATION → INCUBATION → FRUITING → READY_TO_HARVEST → HARVESTED → COMPLETED`, lưu lịch sử vào `growth_logs`.
-
-### 3.3. Quy trình thuê khay & Mã liên kết 24h
-- Khách hàng gửi yêu cầu thuê 1–5 khay (`POST /api/rentals`) ở trạng thái `PENDING`.
-- Nhân viên vận hành duyệt (`/approve`) hoặc từ chối (`/reject`).
-- Sau khi duyệt, gán khay khả dụng (`/assign-trays`) và cấp **mã liên kết 8 ký tự dùng một lần (hết hạn sau 24 giờ)**.
-- Khách hàng nhập mã liên kết (`POST /api/rentals/link`) để kích hoạt hợp đồng sang `ACTIVE`, tự động chuyển trạng thái các khay sang `RENTED` và tính ngày kết thúc hợp đồng theo gói thuê.
-
-### 3.4. Giám sát môi trường & Cảnh báo 2 mẫu liên tiếp
-- Nhận dữ liệu cảm biến qua REST (`POST /api/sensors`) và MQTT broker topic `mushroom/telemetry/#`.
-- Cơ chế chống trùng lặp theo `message_id`.
-- **Logic cảnh báo chuẩn SRS:**
-  - Mẫu vượt ngưỡng lần 1: ghi nhận bộ đếm vi phạm, **chưa tạo cảnh báo**.
-  - Mẫu vượt ngưỡng lần 2 liên tiếp: tạo hoặc cập nhật cảnh báo `ACTIVE` với mức độ `WARNING` hoặc `DANGER` (nếu vượt quá 25% biên độ).
-  - Mẫu bình thường: reset bộ đếm về 0 và tự động đóng (`RESOLVED`) cảnh báo đang mở của phòng và chỉ số đó.
-
-### 3.5. Điều khiển thiết bị & Xác nhận ACK 10 giây
-- Nhân viên gửi lệnh điều khiển (`POST /api/devices/{id}/command`).
-- Hệ thống gửi lệnh downlink qua MQTT topic `mushroom/devices/{deviceId}/commands` và chờ ACK qua `mushroom/devices/{deviceId}/ack`.
-- **Ràng buộc thời gian thực:** Chờ tối đa 10 giây. Nếu không có ACK, chuyển trạng thái lệnh sang `TIMEOUT` và trả về HTTP 504 Gateway Timeout (không bao giờ báo thành công giả).
-
-### 3.6. Thu hoạch nấm
-- Lập kế hoạch thu hoạch (`POST /api/harvests`).
-- Ghi nhận kết quả thu hoạch (`PUT /api/harvests/{id}/record`) trong database transaction: cập nhật sản lượng, tự động chuyển khay sang giai đoạn `HARVESTED` và ghi nhật ký sinh trưởng.
-
-### 3.7. Dashboard tổng quan
-- Thống kê toàn diện trang trại (`GET /api/dashboard/summary`): số phòng, số khay, thiết bị đang bật, hợp đồng đang thuê/chờ duyệt, cảnh báo chưa đọc, số liệu cảm biến mới nhất và hoạt động gần đây.
-
----
-
-## 4. Hướng dẫn chạy
-
-### Yêu cầu môi trường
-- Java 21 LTS (OpenJDK / Eclipse Temurin / Microsoft Build)
-- Maven 3.9+
-- PostgreSQL 14+
-
-### Bước 1: Cấu hình biến môi trường
-Tạo file `.env` hoặc thiết lập biến môi trường:
-```bash
-PORT=5000
-DATABASE_URL=jdbc:postgresql://localhost:5432/mushroom_iot
-DATABASE_USER=mushroom
-DATABASE_PASSWORD=mushroom123
-JWT_SECRET=GodQvW25J10IZ8rSAckQEcG6qe7E9Vw0fW8p6AqcFCFNnl7JFSmaBBNRq8mg9s9y
-CORS_ORIGIN=http://localhost:5173,http://localhost:3000
-MQTT_BROKER_URL=
-```
-
-### Bước 2: Build & Chạy Tests
-```bash
-cd backend-java
-mvn clean test
-```
-
-### Bước 3: Khởi động ứng dụng
-
-**Cách 1: Chạy trực tiếp bằng Maven hoặc JAR**
-```bash
-mvn spring-boot:run
-# hoặc sau khi mvn package:
-java -jar target/backend-java-2.0.0.jar
-```
-
-**Cách 2: Chạy toàn bộ hệ thống bằng Docker Compose**
-Hệ thống đi kèm cấu hình Docker Compose sẵn sàng cho cả PostgreSQL, Eclipse Mosquitto MQTT Broker và Backend Java:
-```bash
+```powershell
 docker compose up -d --build
 ```
 
-Ứng dụng sẽ chạy tại: `http://localhost:5000`
+Chỉ chạy PostgreSQL, MQTT và backend bằng file Compose trong thư mục này:
 
-### Bước 4: Xem tài liệu Swagger UI
-Mở trình duyệt truy cập:
-`http://localhost:5000/api/docs`
+```powershell
+# Đang ở backend-java/, đã chuẩn bị ../.env
+docker compose --env-file ../.env up -d --build
+```
+
+Hai stack dùng chung container/network/volume nên không chạy đồng thời. Xem [hướng dẫn Docker](../HUONG_DAN_CHAY.md).
+
+## Chạy Java trực tiếp
+
+Từ gốc repo, khởi động hạ tầng trước:
+
+```powershell
+docker compose up -d postgres mosquitto
+cd backend-java
+$env:PORT = "5001"
+$env:DATABASE_URL = "jdbc:postgresql://localhost:5433/mushroom_iot"
+$env:DATABASE_USER = "mushroom"
+$env:DATABASE_PASSWORD = "<mật khẩu PostgreSQL hiện tại>"
+$env:MQTT_BROKER_URL = "tcp://localhost:1883"
+mvn spring-boot:run
+```
+
+Hoặc `mvn package`, rồi `java -jar target/backend-java-2.0.0.jar`. Đảm bảo `JAVA_HOME` trỏ đến JDK 21.
+
+`.env.example` liệt kê cấu hình tham khảo; Spring Boot/Maven/JAR **không tự nạp file .env**. Cần export biến trong terminal hoặc cấu hình IDE. `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` ưu tiên hơn `DATABASE_URL/USER/PASSWORD`. Nếu bỏ trống `MQTT_BROKER_URL`, backend vẫn chạy nhưng MQTT tắt.
+
+Các biến khác: `JWT_SECRET`, `CORS_ORIGIN`, `DEMO_ACCOUNTS_ENABLED`. Tài khoản demo và quy tắc khởi tạo ở [README gốc](../README.md#tài-khoản-demo-cục-bộ). Cấu hình chạy cục bộ lấy từ các biến môi trường trong terminal hoặc Compose.
+
+## API và phân quyền
+
+API nghiệp vụ dùng prefix `/api`, JWT qua `Authorization: Bearer <token>`. Access token có hạn 8 giờ. Backend trả refresh token nhưng chưa có endpoint refresh; cần đăng nhập lại khi phiên hết hạn.
+
+| Module | API/Quyền |
+|---|---|
+| Health/docs | `GET /`, `GET /health`, `/swagger-ui/index.html`, `/v3/api-docs` công khai; `/api/docs` chuyển hướng Swagger |
+| Auth | `POST /api/auth/register/login/verify-email` công khai; đăng ký luôn CUSTOMER; hồ sơ/đổi mật khẩu cần JWT |
+| Dashboard, phòng, thiết bị, ngưỡng | ADMIN/OPERATOR |
+| Khay | Customer chỉ khay đang thuê; ghi/sửa/xóa/chuyển giai đoạn: ADMIN/OPERATOR |
+| Sinh trưởng | `GET /api/trays/{id}/growth-logs`; Customer chỉ nhật ký chu kỳ thuê hiện tại |
+| Gói thuê | GET công khai; tạo/sửa/xóa: ADMIN |
+| Thuê | CUSTOMER tạo/liên kết; nhân viên duyệt/từ chối/gán; đọc/hủy theo quyền và trạng thái |
+| Kết thúc chu kỳ | Nhân viên: POST `/api/rentals/{id}/trays/{trayId}/result`, POST `.../clean` |
+| Báo cáo | CUSTOMER chủ hợp đồng: GET `/api/rentals/{id}/report`, text/plain UTF-8 khi đã hoàn tất |
+| Cảm biến | POST `/api/sensors`: nhân viên; GET `latest/history`: Customer cần `room_id` có khay đang thuê |
+| Cảnh báo | GET lọc theo quyền; đọc/xử lý và cấu hình ngưỡng: nhân viên |
+| Thu hoạch | Đọc theo quyền; lập kế hoạch/ghi sản lượng: nhân viên |
+| Người dùng | ADMIN |
+
+Chi tiết payload, query parameter và response xem Swagger; không dùng endpoint `/api/sensors/ingest` hoặc prefix `/api/v1`.
+
+## MQTT
+
+- Nhận telemetry: `mushroom/telemetry/#`, chỉ số `TEMPERATURE`, `HUMIDITY`, `LIGHT`; CO2 hỗ trợ dữ liệu cũ.
+- Nhận một mẫu `{"room_id":1,"sensor_type":"LIGHT","value":250,"unit":"lux","message_id":"sample-1"}` hoặc danh sách `readings`.
+- `message_id` dùng để bỏ bản tin trùng ở tầng service.
+- Lệnh: `mushroom/devices/{deviceId}/commands`; ACK: `mushroom/devices/{deviceId}/ack`, cùng `command_id`. Chờ tối đa 10 giây.
+- Ngưỡng nằm trong `env_thresholds`; 2 mẫu liên tiếp ngoài ngưỡng mở cảnh báo; bình thường tự resolve. Seed không đặt sẵn ngưỡng LIGHT.
+
+## Kiểm thử
+
+```powershell
+mvn clean test
+mvn package
+```
+
+Test dùng profile `test`, H2 PostgreSQL mode và không kết nối MQTT. Có kiểm tra phân quyền khách hàng và đối chiếu SQL init với entity bằng Hibernate `validate`. H2 không thay thế kiểm thử PostgreSQL/MQTT thật; Dockerfile bỏ qua test khi đóng gói nên phải chạy test riêng trước build image.

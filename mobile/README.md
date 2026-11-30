@@ -1,6 +1,6 @@
 # Mushroom Farm — Mobile khách hàng
 
-Ứng dụng Flutter dùng trực tiếp backend Java `/api`, tương ứng các nghiệp vụ trong `frontend-web/src/pages/customer/CustomerPortal.jsx`. Không cần thay đổi backend.
+Ứng dụng Flutter dùng trực tiếp backend Java `/api`, tương ứng các nghiệp vụ trong `frontend-web/src/pages/customer/CustomerPortal.jsx`. Đây là ứng dụng Mobile hiện tại trên nhánh `develop`; `java-rebuild/mobile/` chỉ là placeholder cũ.
 
 ## Chức năng
 
@@ -49,7 +49,7 @@ Android đã khai báo INTERNET và hỗ trợ HTTP nội bộ. iOS khai báo qu
 | Khay | GET `/trays`, GET `/trays/{id}`, GET `/trays/{id}/growth-logs` |
 | Môi trường | GET `/sensors/latest?room_id={id}`, GET `/alerts?limit=50` |
 
-Gói thuê do backend trả entity với `durationDays`; mobile cũng chấp nhận `duration_days`. DTO khay/hợp đồng/nhật ký dùng snake_case; nhật ký hiển thị trường `stage`. Các thao tác đọc/xử lý cảnh báo dành cho nhân viên không xuất hiện trên mobile khách hàng.
+Gói thuê do backend trả entity với `durationDays`; mobile cũng chấp nhận `duration_days`. DTO khay/hợp đồng/nhật ký dùng snake_case; nhật ký hiển thị trường `stage`. Khách chỉ xem khay đang thuê, nhật ký chu kỳ hiện tại và cảm biến phòng có khay của mình; API cảm biến cần `room_id`. Các thao tác đánh dấu đã đọc/xử lý cảnh báo dành cho nhân viên không xuất hiện trên mobile khách hàng.
 
 ## Kiểm tra
 
