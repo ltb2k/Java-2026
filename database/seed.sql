@@ -1,77 +1,40 @@
-INSERT INTO roles(name) VALUES
-('ADMIN'), ('FARM_OPERATOR'), ('CUSTOMER')
-ON CONFLICT (name) DO NOTHING;
+-- Java demo farm data. Re-running does not replace existing rows.
+-- Demo users are created by DemoAccountInitializer, not by this script.
+INSERT INTO rooms(name, location)
+SELECT 'Phòng trồng 01', 'Khu A'
+WHERE NOT EXISTS (SELECT 1 FROM rooms WHERE name = 'Phòng trồng 01');
 
+INSERT INTO rental_packages(name, duration_days, price, description)
+SELECT 'Gói 30 ngày', 30, 1500000, 'Thuê 1 khay trong 30 ngày'
+WHERE NOT EXISTS (SELECT 1 FROM rental_packages WHERE name = 'Gói 30 ngày');
+INSERT INTO rental_packages(name, duration_days, price, description)
+SELECT 'Gói 60 ngày', 60, 2700000, 'Thuê 1 khay trong 60 ngày'
+WHERE NOT EXISTS (SELECT 1 FROM rental_packages WHERE name = 'Gói 60 ngày');
 
+INSERT INTO trays(room_id, code, mushroom_variety)
+SELECT id, 'TRAY-A101', 'Nấm Bào Ngư Xám' FROM rooms
+WHERE name = 'Phòng trồng 01' AND NOT EXISTS (SELECT 1 FROM trays WHERE code = 'TRAY-A101');
+INSERT INTO trays(room_id, code, mushroom_variety)
+SELECT id, 'TRAY-A102', 'Nấm Bào Ngư Trắng' FROM rooms
+WHERE name = 'Phòng trồng 01' AND NOT EXISTS (SELECT 1 FROM trays WHERE code = 'TRAY-A102');
 
+INSERT INTO devices(room_id, name, device_type, status)
+SELECT id, 'ESP32 Room 01', 'ESP32', 'OFFLINE' FROM rooms
+WHERE name = 'Phòng trồng 01' AND NOT EXISTS (SELECT 1 FROM devices WHERE name = 'ESP32 Room 01');
+INSERT INTO devices(room_id, name, device_type, status)
+SELECT id, 'Bơm phun sương', 'MIST', 'OFFLINE' FROM rooms
+WHERE name = 'Phòng trồng 01' AND NOT EXISTS (SELECT 1 FROM devices WHERE name = 'Bơm phun sương');
+INSERT INTO devices(room_id, name, device_type, status)
+SELECT id, 'Quạt thông gió', 'FAN', 'OFFLINE' FROM rooms
+WHERE name = 'Phòng trồng 01' AND NOT EXISTS (SELECT 1 FROM devices WHERE name = 'Quạt thông gió');
+INSERT INTO devices(room_id, name, device_type, status)
+SELECT id, 'Đèn LED', 'LED', 'OFFLINE' FROM rooms
+WHERE name = 'Phòng trồng 01' AND NOT EXISTS (SELECT 1 FROM devices WHERE name = 'Đèn LED');
 
-INSERT INTO cultivation_rooms(name, code, location)
-VALUES ('Phòng trồng 01','ROOM-01','Khu A')
-ON CONFLICT (code) DO NOTHING;
-
-INSERT INTO environment_thresholds(room_id, temperature_min, temperature_max, humidity_min, humidity_max, co2_max)
-SELECT id, 24, 28, 85, 95, 800 FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO rental_packages(name,duration_days,price,description)
-VALUES
-('Gói 30 ngày',30,1500000,'Thuê 1 khay trong 30 ngày'),
-('Gói 60 ngày',60,2700000,'Thuê 1 khay trong 60 ngày')
-ON CONFLICT (name) DO NOTHING;
-
-INSERT INTO cultivation_trays(room_id,code,mushroom_type,rack,status,growth_day,expected_harvest_date)
-SELECT id,'TRAY-A101','Nấm Bào Ngư Xám','Kệ 03','AVAILABLE',14,CURRENT_DATE+16
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (code) DO NOTHING;
-
-INSERT INTO cultivation_trays(room_id,code,mushroom_type,rack,status,growth_day)
-SELECT id,'TRAY-A102','Nấm Bào Ngư Trắng','Kệ 04','AVAILABLE',0
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (code) DO NOTHING;
-
-INSERT INTO iot_devices(room_id,name,device_code,device_type,status,is_on,last_seen)
-SELECT id,'ESP32 Room 01','ESP32-ROOM-01','ESP32','ONLINE',TRUE,NOW()
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (device_code) DO NOTHING;
-
-INSERT INTO iot_devices(room_id,name,device_code,device_type,status,is_on)
-SELECT id,'Bơm phun sương','ACT-MIST-01','MIST','ONLINE',FALSE
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (device_code) DO NOTHING;
-
-INSERT INTO iot_devices(room_id,name,device_code,device_type,status,is_on)
-SELECT id,'Quạt thông gió','ACT-FAN-01','FAN','ONLINE',FALSE
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (device_code) DO NOTHING;
-
-INSERT INTO iot_devices(room_id,name,device_code,device_type,status,is_on)
-SELECT id,'Đèn LED','ACT-LED-01','LED','ONLINE',TRUE
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (device_code) DO NOTHING;
-
-INSERT INTO iot_devices(room_id,name,device_code,device_type,status,is_on)
-SELECT id,'Hệ thống sưởi','ACT-HEAT-01','HEATER','OFFLINE',FALSE
-FROM cultivation_rooms WHERE code='ROOM-01'
-ON CONFLICT (device_code) DO NOTHING;
-
-INSERT INTO sensors(device_id,sensor_type,unit)
-SELECT id,'TEMPERATURE','°C' FROM iot_devices WHERE device_code='ESP32-ROOM-01'
-AND NOT EXISTS (SELECT 1 FROM sensors s JOIN iot_devices d ON d.id=s.device_id WHERE d.device_code='ESP32-ROOM-01' AND s.sensor_type='TEMPERATURE');
-
-INSERT INTO sensors(device_id,sensor_type,unit)
-SELECT id,'HUMIDITY','%' FROM iot_devices WHERE device_code='ESP32-ROOM-01'
-AND NOT EXISTS (SELECT 1 FROM sensors s JOIN iot_devices d ON d.id=s.device_id WHERE d.device_code='ESP32-ROOM-01' AND s.sensor_type='HUMIDITY');
-
-INSERT INTO sensors(device_id,sensor_type,unit)
-SELECT id,'CO2','ppm' FROM iot_devices WHERE device_code='ESP32-ROOM-01'
-AND NOT EXISTS (SELECT 1 FROM sensors s JOIN iot_devices d ON d.id=s.device_id WHERE d.device_code='ESP32-ROOM-01' AND s.sensor_type='CO2');
-
-INSERT INTO cameras(tray_id,name,stream_url,status)
-SELECT id,'Camera TRAY-A101','', 'ONLINE'
-FROM cultivation_trays WHERE code='TRAY-A101'
-AND NOT EXISTS (SELECT 1 FROM cameras c JOIN cultivation_trays t ON t.id=c.tray_id WHERE t.code='TRAY-A101');
-
-INSERT INTO cultivation_progress(tray_id,stage,progress_percent,note)
-SELECT id,'Ra quả thể',70,'Giai đoạn phát triển mũ nấm'
-FROM cultivation_trays WHERE code='TRAY-A101'
-AND NOT EXISTS (SELECT 1 FROM cultivation_progress p JOIN cultivation_trays t ON t.id=p.tray_id WHERE t.code='TRAY-A101');
+INSERT INTO env_thresholds(metric, lower_bound, upper_bound, unit)
+SELECT 'TEMPERATURE', 24, 28, '°C'
+WHERE NOT EXISTS (SELECT 1 FROM env_thresholds WHERE metric = 'TEMPERATURE');
+INSERT INTO env_thresholds(metric, lower_bound, upper_bound, unit)
+SELECT 'HUMIDITY', 85, 95, '%'
+WHERE NOT EXISTS (SELECT 1 FROM env_thresholds WHERE metric = 'HUMIDITY');
+-- Set LIGHT bounds through the operator UI after calibrating the actual sensor.
