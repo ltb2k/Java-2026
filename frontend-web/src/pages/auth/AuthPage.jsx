@@ -87,9 +87,6 @@ export default function AuthPage({
               <h1 className="text-lg font-bold tracking-wide">
                 MUSHROOM IOT SMART FARM
               </h1>
-              <p className="text-xs text-slate-300">
-                Hệ thống quản lý trồng nấm thông minh (Spring Boot + PostgreSQL)
-              </p>
             </div>
           </div>
         </div>
