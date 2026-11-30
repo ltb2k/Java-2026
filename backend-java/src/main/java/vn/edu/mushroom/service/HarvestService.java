@@ -44,11 +44,9 @@ public class HarvestService {
                 .orElseThrow(() -> AppException.notFound("Bản ghi thu hoạch không tồn tại"));
 
         if ("CUSTOMER".equals(role)) {
-            if (harvest.getTray() != null) {
-                long activeCount = rentalRepository.countActiveByTrayId(harvest.getTray().getId());
-                if (activeCount == 0) {
-                    throw AppException.forbidden("Bạn không có quyền truy cập bản ghi thu hoạch này");
-                }
+            if (customerId == null || harvest.getTray() == null ||
+                    !rentalRepository.hasCustomerActiveLeaseForTray(customerId, harvest.getTray().getId())) {
+                throw AppException.forbidden("Bạn không có quyền truy cập bản ghi thu hoạch này");
             }
         }
 

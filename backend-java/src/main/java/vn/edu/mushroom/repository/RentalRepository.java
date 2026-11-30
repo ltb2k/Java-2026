@@ -43,7 +43,15 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
     long countActiveByTrayId(@Param("trayId") Integer trayId);
 
     @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM Rental r " +
-           "JOIN r.assignedTrays t " +
-           "WHERE r.customer.id = :customerId AND r.status = 'ACTIVE' AND t.room.id = :roomId")
+           "LEFT JOIN r.assignedTrays t " +
+           "LEFT JOIN r.primaryTray p " +
+           "WHERE r.customer.id = :customerId AND r.status = 'ACTIVE' " +
+           "AND (t.room.id = :roomId OR p.room.id = :roomId)")
     boolean hasCustomerActiveLeaseInRoom(@Param("customerId") Integer customerId, @Param("roomId") Integer roomId);
+
+    @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM Rental r " +
+           "LEFT JOIN r.assignedTrays t " +
+           "WHERE r.customer.id = :customerId AND r.status = 'ACTIVE' " +
+           "AND (t.id = :trayId OR r.primaryTray.id = :trayId)")
+    boolean hasCustomerActiveLeaseForTray(@Param("customerId") Integer customerId, @Param("trayId") Integer trayId);
 }

@@ -32,8 +32,10 @@ public class SensorController {
     @GetMapping("/latest")
     @Operation(summary = "Lấy dữ liệu cảm biến mới nhất (theo phòng)")
     public ResponseEntity<DashboardSummaryResponse.EnvironmentStats> getLatestReadings(
-            @RequestParam(required = false) Integer room_id
+            @RequestParam(required = false) Integer room_id,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
+        sensorService.checkCustomerRoomAccess(room_id, principal.id(), principal.role());
         DashboardSummaryResponse.EnvironmentStats stats = sensorService.getLatestReadings(room_id);
         return ResponseEntity.ok(stats);
     }

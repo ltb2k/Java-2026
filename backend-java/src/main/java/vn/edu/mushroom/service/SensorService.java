@@ -169,12 +169,9 @@ public class SensorService {
     ) {
         // Customer IDOR check
         if ("CUSTOMER".equals(role)) {
-            if (customerId == null) return List.of();
-            if (roomId != null) {
-                boolean hasLease = rentalRepository.hasCustomerActiveLeaseInRoom(customerId, roomId);
-                if (!hasLease) {
-                    return List.of();
-                }
+            checkCustomerRoomAccess(roomId, customerId, role);
+            if (trayId != null && !rentalRepository.hasCustomerActiveLeaseForTray(customerId, trayId)) {
+                throw AppException.forbidden("Bạn không có quyền truy cập dữ liệu của khay này");
             }
         }
 
@@ -183,6 +180,14 @@ public class SensorService {
 
         List<SensorReading> list = sensorReadingRepository.findHistory(roomId, trayId, sensorType, from, to, pageRequest);
         return list.stream().map(SensorReadingResponse::fromEntity).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public void checkCustomerRoomAccess(Integer roomId, Integer customerId, String role) {
+        if ("CUSTOMER".equals(role) && (customerId == null || roomId == null ||
+                !rentalRepository.hasCustomerActiveLeaseInRoom(customerId, roomId))) {
+            throw AppException.forbidden("Cần chọn phòng có khay bạn đang thuê để xem cảm biến");
+        }
     }
 
     @Transactional(readOnly = true)

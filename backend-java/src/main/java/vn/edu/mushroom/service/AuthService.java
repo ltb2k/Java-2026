@@ -37,10 +37,7 @@ public class AuthService {
             throw AppException.conflict("Email này đã được đăng ký tài khoản");
         }
 
-        Role role = request.getRole() != null ? request.getRole() : Role.CUSTOMER;
-        if (role == Role.ADMIN) {
-            role = Role.CUSTOMER; // Admin accounts cannot be self-registered
-        }
+        Role role = Role.CUSTOMER;
 
         String verificationToken = UUID.randomUUID().toString();
 
@@ -60,7 +57,7 @@ public class AuthService {
         return UserResponse.fromEntity(saved);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = AppException.class)
     public AuthResponse login(LoginRequest request) {
         String email = request.getEmail().toLowerCase().trim();
 

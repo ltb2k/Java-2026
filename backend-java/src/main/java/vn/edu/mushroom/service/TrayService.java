@@ -59,8 +59,7 @@ public class TrayService {
 
         if ("CUSTOMER".equals(role)) {
             // Check if customer owns an active lease for this tray
-            long count = rentalRepository.countActiveByTrayId(id);
-            if (count == 0) {
+            if (customerId == null || !rentalRepository.hasCustomerActiveLeaseForTray(customerId, id)) {
                 throw AppException.forbidden("Bạn không có quyền truy cập thông tin khay trồng này");
             }
         }
@@ -198,7 +197,14 @@ public class TrayService {
     }
 
     @Transactional(readOnly = true)
-    public List<GrowthLogResponse> getGrowthLogs(Integer trayId) {
+    public List<GrowthLogResponse> getGrowthLogs(Integer trayId, Integer customerId, String role) {
+        getTrayById(trayId, customerId, role);
+        if ("CUSTOMER".equals(role)) {
+            Integer rentalId = rentalRepository.findActiveIdForTray(trayId)
+                    .orElseThrow(() -> AppException.forbidden("Khay không có hợp đồng đang hoạt động"));
+            return growthLogRepository.findForReport(rentalId, trayId).stream()
+                    .map(GrowthLogResponse::fromEntity).toList();
+        }
         return growthLogRepository.findByTrayIdOrderByCreatedAtAsc(trayId).stream()
                 .map(GrowthLogResponse::fromEntity)
                 .toList();

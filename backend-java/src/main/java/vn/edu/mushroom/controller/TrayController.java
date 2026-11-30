@@ -96,8 +96,9 @@ public class TrayController {
 
     @GetMapping("/{id}/growth-logs")
     @Operation(summary = "Lịch sử chuyển giai đoạn sinh trưởng của khay")
-    public ResponseEntity<List<GrowthLogResponse>> getGrowthLogs(@PathVariable Integer id) {
-        List<GrowthLogResponse> logs = trayService.getGrowthLogs(id);
+    public ResponseEntity<List<GrowthLogResponse>> getGrowthLogs(
+            @PathVariable Integer id, @AuthenticationPrincipal UserPrincipal principal) {
+        List<GrowthLogResponse> logs = trayService.getGrowthLogs(id, principal.id(), principal.role());
         return ResponseEntity.ok(logs);
     }
 }
