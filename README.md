@@ -152,7 +152,7 @@ Tất cả endpoint nghiệp vụ dùng prefix `/api` (không dùng `/api/v1`).
 
 | Topic | Hướng | Mô tả |
 |---|---|---|
-| `mushroom/telemetry/#` | ESP32 → Backend | Backend subscribe để nhận dữ liệu cảm biến (`TEMPERATURE`, `HUMIDITY`, `CO2`) và lưu PostgreSQL |
+| `mushroom/telemetry/#` | ESP32 → Backend | Backend subscribe để nhận dữ liệu cảm biến (`TEMPERATURE`, `HUMIDITY`, `LIGHT` (lux)) và lưu PostgreSQL |
 | `mushroom/devices/{deviceId}/commands` | Backend → ESP32 | Backend publish lệnh điều khiển thiết bị (QoS 1, timeout chờ ACK 10 giây) |
 | `mushroom/devices/+/ack` | ESP32 → Backend | Backend subscribe để nhận phản hồi xác nhận lệnh (`command_id`) từ thiết bị |
 

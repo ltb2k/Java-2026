@@ -24,8 +24,10 @@ public class ThresholdService {
 
     @Transactional(readOnly = true)
     public List<ThresholdResponse> listThresholds() {
-        return thresholdRepository.findAll().stream()
-                .map(ThresholdResponse::fromEntity)
+        return List.of(SensorType.TEMPERATURE, SensorType.HUMIDITY, SensorType.LIGHT).stream()
+                .map(metric -> thresholdRepository.findByMetric(metric)
+                        .map(ThresholdResponse::fromEntity)
+                        .orElseGet(() -> ThresholdResponse.builder().metric(metric).unit(metric.defaultUnit()).build()))
                 .toList();
     }
 
@@ -55,7 +57,7 @@ public class ThresholdService {
         if (request.getUnit() != null) {
             threshold.setUnit(request.getUnit().trim());
         } else if (threshold.getUnit() == null) {
-            threshold.setUnit(metric == SensorType.TEMPERATURE ? "°C" : metric == SensorType.HUMIDITY ? "%" : "ppm");
+            threshold.setUnit(metric.defaultUnit());
         }
         threshold.setUpdatedBy(user);
 

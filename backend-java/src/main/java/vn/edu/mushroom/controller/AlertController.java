@@ -64,7 +64,7 @@ public class AlertController {
 
     @GetMapping("/thresholds")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    @Operation(summary = "Danh sách ngưỡng cảnh báo môi trường (nhiệt độ, độ ẩm, CO2)")
+    @Operation(summary = "Danh sách ngưỡng cảnh báo môi trường (nhiệt độ, độ ẩm, LIGHT)")
     public ResponseEntity<List<ThresholdResponse>> listThresholds() {
         List<ThresholdResponse> thresholds = thresholdService.listThresholds();
         return ResponseEntity.ok(thresholds);
@@ -72,7 +72,7 @@ public class AlertController {
 
     @PutMapping("/thresholds/{metric}")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    @Operation(summary = "Cập nhật ngưỡng môi trường cho một chỉ số (TEMPERATURE, HUMIDITY, CO2)")
+    @Operation(summary = "Cập nhật ngưỡng môi trường cho một chỉ số (TEMPERATURE, HUMIDITY, LIGHT)")
     public ResponseEntity<ThresholdResponse> updateThreshold(
             @PathVariable SensorType metric,
             @Valid @RequestBody ThresholdRequest request,

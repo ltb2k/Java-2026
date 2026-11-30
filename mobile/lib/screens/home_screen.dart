@@ -218,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final temp = _sensors?['temperature']?['value'];
     final hum = _sensors?['humidity']?['value'];
-    final co2 = _sensors?['co2']?['value'];
+    final light = _sensors?['light']?['value'];
 
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -231,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: Text('${tray['code']} — ${tray['mushroom_variety'] ?? 'Nấm'}'),
             subtitle: Text(
               '${tray['room_name'] ?? ''} • Giai đoạn: ${tray['growth_stage'] ?? ''}\n'
-              'Nhiệt độ: ${temp ?? '--'}°C | Độ ẩm: ${hum ?? '--'}% | CO₂: ${co2 ?? '--'} ppm',
+              'Nhiệt độ: ${temp ?? '--'}°C | Độ ẩm: ${hum ?? '--'}% | Ánh sáng: ${light ?? '--'} lux',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {

@@ -146,15 +146,15 @@ export default function CustomerPortal({ currentUser, onLogout }) {
             </p>
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-            <p className="text-xs text-gray-500">Độ ẩm không khí</p>
+            <p className="text-xs text-gray-500">Độ ẩm</p>
             <p className="text-2xl font-bold text-sky-600 mt-1">
               {env?.humidity?.value != null ? `${env.humidity.value} %` : '—'}
             </p>
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-            <p className="text-xs text-gray-500">Nồng độ CO₂</p>
+            <p className="text-xs text-gray-500">Ánh sáng</p>
             <p className="text-2xl font-bold text-purple-600 mt-1">
-              {env?.co2?.value != null ? `${env.co2.value} ppm` : '—'}
+              {env?.light?.value != null ? `${env.light.value} lux` : '—'}
             </p>
           </div>
         </div>

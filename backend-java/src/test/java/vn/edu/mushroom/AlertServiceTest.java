@@ -17,6 +17,7 @@ import vn.edu.mushroom.repository.ConsecutiveViolationRepository;
 import vn.edu.mushroom.repository.EnvThresholdRepository;
 import vn.edu.mushroom.repository.RoomRepository;
 import vn.edu.mushroom.service.AlertService;
+import vn.edu.mushroom.service.SensorService;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -31,6 +32,9 @@ class AlertServiceTest {
 
     @Autowired
     private AlertService alertService;
+
+    @Autowired
+    private SensorService sensorService;
 
     @Autowired
     private RoomRepository roomRepository;
@@ -69,8 +73,18 @@ class AlertServiceTest {
     }
 
     @Test
+    void lightReadingsAreIndependentOfHistoricalCo2() {
+        sensorService.handleMqttTelemetry(Map.of("room_id", room.getId(), "metric", "CO2", "value", 600));
+        assertNull(sensorService.getLatestReadings(room.getId()).getLight());
+        sensorService.handleMqttTelemetry(Map.of("room_id", room.getId(), "metric", "LIGHT", "value", 250));
+        var light = sensorService.getLatestReadings(room.getId()).getLight();
+        assertEquals(0, light.getValue().compareTo(new BigDecimal("250")));
+        assertEquals("lux", light.getUnit());
+    }
+
+    @Test
     void testUnconfiguredMetricReturnsUnconfigured() {
-        Map<String, Object> result = alertService.evaluateReading(room.getId(), SensorType.CO2, new BigDecimal("600"));
+        Map<String, Object> result = alertService.evaluateReading(room.getId(), SensorType.LIGHT, new BigDecimal("600"));
         assertEquals("UNCONFIGURED", result.get("status"));
     }
 

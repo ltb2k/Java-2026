@@ -3,8 +3,8 @@ import api from '../../services/api';
 
 const METRIC_LABELS = {
   TEMPERATURE: { label: 'Nhiệt độ', unit: '°C' },
-  HUMIDITY: { label: 'Độ ẩm không khí', unit: '%' },
-  CO2: { label: 'Nồng độ CO₂', unit: 'ppm' },
+  HUMIDITY: { label: 'Độ ẩm', unit: '%' },
+  LIGHT: { label: 'Ánh sáng', unit: 'lux' },
 };
 
 export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) {
@@ -17,8 +17,8 @@ export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) 
     const map = {};
     (thresholds || []).forEach((t) => {
       map[t.metric] = {
-        lower_bound: t.lower_bound ?? 0,
-        upper_bound: t.upper_bound ?? 100,
+        lower_bound: t.lower_bound ?? '',
+        upper_bound: t.upper_bound ?? '',
         unit: t.unit || METRIC_LABELS[t.metric]?.unit || '',
       };
     });
@@ -28,6 +28,10 @@ export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) 
   const handleSave = async (metric) => {
     const item = forms[metric];
     if (!item) return;
+    if (item.lower_bound === '' || item.upper_bound === '') {
+      setErrorMsg('Vui lòng nhập cả ngưỡng dưới và ngưỡng trên.');
+      return;
+    }
     if (Number(item.lower_bound) >= Number(item.upper_bound)) {
       setErrorMsg(`Ngưỡng dưới phải nhỏ hơn ngưỡng trên cho chỉ số ${metric}.`);
       return;

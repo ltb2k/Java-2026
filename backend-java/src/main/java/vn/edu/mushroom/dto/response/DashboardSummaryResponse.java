@@ -69,7 +69,7 @@ public class DashboardSummaryResponse {
     public static class EnvironmentStats {
         private MetricValue temperature;
         private MetricValue humidity;
-        private MetricValue co2;
+        private MetricValue light;
         private OffsetDateTime last_updated;
     }
 

@@ -3,5 +3,15 @@ package vn.edu.mushroom.entity.enums;
 public enum SensorType {
     TEMPERATURE,
     HUMIDITY,
-    CO2
+    LIGHT,
+    CO2;
+
+    public String defaultUnit() {
+        return switch (this) {
+            case TEMPERATURE -> "°C";
+            case HUMIDITY -> "%";
+            case LIGHT -> "lux";
+            case CO2 -> "ppm";
+        };
+    }
 }

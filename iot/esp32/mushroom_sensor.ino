@@ -26,7 +26,6 @@ void setup(){
 void loop(){
   float temperature=dht.readTemperature();
   float humidity=dht.readHumidity();
-  float co2=640; // Replace with real CO2 sensor reading
 
   if(WiFi.status()==WL_CONNECTED && !isnan(temperature) && !isnan(humidity)){
     HTTPClient http;
@@ -38,7 +37,6 @@ void loop(){
     doc["trayCode"]=TRAY_CODE;
     doc["temperature"]=temperature;
     doc["humidity"]=humidity;
-    doc["co2"]=co2;
     String body; serializeJson(doc,body);
     int code=http.POST(body);
     Serial.printf("API status: %d\n",code);

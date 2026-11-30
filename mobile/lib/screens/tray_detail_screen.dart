@@ -27,7 +27,7 @@ class _TrayDetailScreenState extends State<TrayDetailScreen> {
     final tray = widget.tray;
     final temp = widget.sensors?['temperature']?['value'];
     final hum = widget.sensors?['humidity']?['value'];
-    final co2 = widget.sensors?['co2']?['value'];
+    final light = widget.sensors?['light']?['value'];
 
     return Scaffold(
       appBar: AppBar(
@@ -51,7 +51,7 @@ class _TrayDetailScreenState extends State<TrayDetailScreen> {
                 const SizedBox(width: 10),
                 _buildSensorCard('Độ ẩm', '${hum ?? '--'}%', Icons.water_drop, Colors.blue),
                 const SizedBox(width: 10),
-                _buildSensorCard('CO₂', '${co2 ?? '--'} ppm', Icons.air, Colors.teal),
+                _buildSensorCard('Ánh sáng', '${light ?? '--'} lux', Icons.light_mode, Colors.teal),
               ],
             ),
             const SizedBox(height: 20),

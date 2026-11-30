@@ -72,7 +72,7 @@ public class SensorService {
 
         String unit = request.getUnit();
         if (unit == null || unit.isBlank()) {
-            unit = metric == SensorType.TEMPERATURE ? "°C" : metric == SensorType.HUMIDITY ? "%" : "ppm";
+            unit = metric.defaultUnit();
         }
 
         SensorReading reading = SensorReading.builder()
@@ -207,10 +207,10 @@ public class SensorService {
             }
         }
 
-        Optional<SensorReading> co2Opt = sensorReadingRepository.findLatestBySensorTypeAndRoomId(SensorType.CO2, roomId);
-        if (co2Opt.isPresent()) {
-            SensorReading r = co2Opt.get();
-            stats.setCo2(new DashboardSummaryResponse.MetricValue(r.getValue(), r.getUnit(), r.getRecordedAt()));
+        Optional<SensorReading> lightOpt = sensorReadingRepository.findLatestBySensorTypeAndRoomId(SensorType.LIGHT, roomId);
+        if (lightOpt.isPresent()) {
+            SensorReading r = lightOpt.get();
+            stats.setLight(new DashboardSummaryResponse.MetricValue(r.getValue(), r.getUnit(), r.getRecordedAt()));
             if (latestTime == null || r.getRecordedAt().isAfter(latestTime)) {
                 latestTime = r.getRecordedAt();
             }

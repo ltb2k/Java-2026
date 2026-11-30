@@ -24,7 +24,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/sensors")
 @RequiredArgsConstructor
-@Tag(name = "Sensors", description = "Thu thập và truy vấn dữ liệu cảm biến môi trường (nhiệt độ, độ ẩm, CO2)")
+@Tag(name = "Sensors", description = "Thu thập và truy vấn dữ liệu cảm biến môi trường (nhiệt độ, độ ẩm, ánh sáng)")
 public class SensorController {
 
     private final SensorService sensorService;

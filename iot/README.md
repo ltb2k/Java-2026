@@ -1,8 +1,5 @@
-# IoT
-ESP32 publishes temperature, humidity and CO2 to:
-POST /api/sensors/ingest
+# Cảm biến môi trường
 
-Replace the WiFi credentials, API address and `DEVICE_API_KEY` on the device. The key must match the backend device key or `IOT_INGEST_KEY` and must be sent in `x-device-key`; never commit a real key.
-The current sketch uses HTTP for a local LAN demo. Use HTTPS or a secured gateway before deployment outside a trusted network.
-Use real CO2 sensor code before deployment.
-Without a physical device, the web and mobile UI must show `CHƯA KẾT NỐI THIẾT BỊ`; Internet weather is never used as a substitute for room sensor data.
+Backend Java nhận ba chỉ số qua MQTT trên `mushroom/telemetry/#`: `TEMPERATURE` (°C), `HUMIDITY` (%) và `LIGHT` (lux). Ví dụ cấu trúc bản tin ánh sáng: `{"room_id":1,"sensor_type":"LIGHT","value":250,"unit":"lux"}`. Thiết bị gửi giá trị đo thực tế và ID phòng tương ứng.
+
+Sketch HTTP mẫu trong `esp32/` đọc nhiệt độ và độ ẩm từ DHT22. Phần đọc ánh sáng cần driver hoặc công thức hiệu chuẩn phù hợp với loại cảm biến thực tế của nhóm.

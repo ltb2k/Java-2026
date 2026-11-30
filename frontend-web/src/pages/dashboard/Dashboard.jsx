@@ -195,15 +195,15 @@ export default function Dashboard({
             </p>
           </div>
           <div className="rounded-lg bg-sky-50 border border-sky-100 p-4">
-            <p className="text-xs text-sky-700 font-medium">Độ ẩm không khí</p>
+            <p className="text-xs text-sky-700 font-medium">Độ ẩm</p>
             <p className="text-2xl font-bold text-sky-600 mt-1">
               {env?.humidity?.value != null ? `${env.humidity.value} ${env.humidity.unit || '%'}` : '—'}
             </p>
           </div>
           <div className="rounded-lg bg-purple-50 border border-purple-100 p-4">
-            <p className="text-xs text-purple-700 font-medium">Nồng độ CO₂</p>
+            <p className="text-xs text-purple-700 font-medium">Ánh sáng</p>
             <p className="text-2xl font-bold text-purple-600 mt-1">
-              {env?.co2?.value != null ? `${env.co2.value} ${env.co2.unit || 'ppm'}` : '—'}
+              {env?.light?.value != null ? `${env.light.value} ${env.light.unit || 'lux'}` : '—'}
             </p>
           </div>
         </div>
