@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from './layouts/AdminLayout';
 import Dashboard from './pages/dashboard/Dashboard';
 import RoomsAndTrays from './pages/rooms-trays/RoomsAndTrays';
@@ -40,7 +40,7 @@ const normalizeUiRole = (backendRole) => {
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [currentUser, setCurrentUser] = useState(() => getStoredUser());
-  const [bootstrapping, setBootstrapping] = useState(true);
+  const [bootstrapping, setBootstrapping] = useState(() => Boolean(getStoredToken()));
   const [authNotice, setAuthNotice] = useState('');
 
   const [rooms, setRooms] = useState([]);
@@ -48,7 +48,7 @@ export default function App() {
   const [devices, setDevices] = useState([]);
   const [thresholds, setThresholds] = useState([]);
   const [alerts, setAlerts] = useState([]);
-  const [dataLoading, setDataLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState('');
 
   const handleLogout = useCallback((notice = '') => {
@@ -59,6 +59,8 @@ export default function App() {
     setDevices([]);
     setThresholds([]);
     setAlerts([]);
+    setDataLoading(true);
+    setDataError('');
     setActiveTab('dashboard');
     setAuthNotice(notice);
   }, []);
@@ -67,12 +69,12 @@ export default function App() {
     setOnUnauthorized((msg) => {
       handleLogout(msg || 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
     });
+    return () => setOnUnauthorized(null);
   }, [handleLogout]);
 
   useEffect(() => {
     const token = getStoredToken();
     if (!token) {
-      setBootstrapping(false);
       return;
     }
     api.auth
@@ -89,51 +91,52 @@ export default function App() {
       });
   }, []);
 
-  const loadWorkspaceData = useCallback(async () => {
+  const fetchWorkspaceData = useCallback(() => {
     if (!currentUser || String(currentUser.role).toUpperCase() === 'CUSTOMER') {
       return;
     }
+    return Promise.all([
+      api.rooms.list(),
+      api.trays.list(),
+      api.devices.list(),
+      api.alerts.listThresholds(),
+      api.alerts.list({ limit: 50 }),
+    ])
+      .then(([roomList, trayList, deviceList, thresholdList, alertList]) => {
+        const traysByRoom = new Map();
+        (trayList || []).forEach((t) => {
+          const list = traysByRoom.get(t.room_id) || [];
+          list.push(t);
+          traysByRoom.set(t.room_id, list);
+        });
+
+        const mergedRooms = (roomList || []).map((r) => ({
+          ...r,
+          trays: traysByRoom.get(r.id) || [],
+        }));
+
+        setRooms(mergedRooms);
+        setTrays(trayList || []);
+        setDevices(deviceList || []);
+        setThresholds(thresholdList || []);
+        setAlerts(alertList || []);
+        setDataError('');
+      })
+      .catch((err) => setDataError(err.message || 'Không thể tải dữ liệu từ hệ thống.'))
+      .finally(() => setDataLoading(false));
+  }, [currentUser]);
+
+  const loadWorkspaceData = useCallback(() => {
     setDataLoading(true);
     setDataError('');
-    try {
-      const [roomList, trayList, deviceList, thresholdList, alertList] =
-        await Promise.all([
-          api.rooms.list(),
-          api.trays.list(),
-          api.devices.list(),
-          api.alerts.listThresholds(),
-          api.alerts.list({ limit: 50 }),
-        ]);
-
-      const traysByRoom = new Map();
-      (trayList || []).forEach((t) => {
-        const list = traysByRoom.get(t.room_id) || [];
-        list.push(t);
-        traysByRoom.set(t.room_id, list);
-      });
-
-      const mergedRooms = (roomList || []).map((r) => ({
-        ...r,
-        trays: traysByRoom.get(r.id) || [],
-      }));
-
-      setRooms(mergedRooms);
-      setTrays(trayList || []);
-      setDevices(deviceList || []);
-      setThresholds(thresholdList || []);
-      setAlerts(alertList || []);
-    } catch (err) {
-      setDataError(err.message || 'Không thể tải dữ liệu từ hệ thống.');
-    } finally {
-      setDataLoading(false);
-    }
-  }, [currentUser]);
+    return fetchWorkspaceData();
+  }, [fetchWorkspaceData]);
 
   useEffect(() => {
     if (currentUser && String(currentUser.role).toUpperCase() !== 'CUSTOMER') {
-      loadWorkspaceData();
+      fetchWorkspaceData();
     }
-  }, [currentUser, loadWorkspaceData]);
+  }, [currentUser, fetchWorkspaceData]);
 
   if (bootstrapping) {
     return (

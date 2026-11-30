@@ -1,5 +1,4 @@
 
-import React from 'react';
 
 const MENU_ITEMS = [
   { id: 'dashboard', label: 'Giám sát IoT', icon: '📡' },

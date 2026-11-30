@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 
 const STATUS_BADGE = {
@@ -20,21 +20,19 @@ export default function RentalRequests({ trays = [], onRefresh }) {
   const [assignModal, setAssignModal] = useState(null);
   const [selectedTrayIds, setSelectedTrayIds] = useState([]);
 
-  const loadRentals = useCallback(async () => {
+  const fetchRentals = useCallback(() => api.rentals.list()
+    .then((data) => setRentals(Array.isArray(data) ? data : []))
+    .catch((err) => setErrorMsg(err.message))
+    .finally(() => setLoading(false)), []);
+
+  const loadRentals = useCallback(() => {
     setLoading(true);
-    try {
-      const data = await api.rentals.list();
-      setRentals(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return fetchRentals();
+  }, [fetchRentals]);
 
   useEffect(() => {
-    loadRentals();
-  }, [loadRentals]);
+    fetchRentals();
+  }, [fetchRentals]);
 
   const handleApprove = async (r) => {
     setBusyId(`app-${r.id}`);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 
 const formatCurrency = (amount) =>
@@ -10,6 +10,7 @@ export default function CustomerPortal({ currentUser, onLogout }) {
   const [trays, setTrays] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [env, setEnv] = useState(null);
+  const [environmentRoom, setEnvironmentRoom] = useState('');
 
   const [selectedPackageId, setSelectedPackageId] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -21,36 +22,40 @@ export default function CustomerPortal({ currentUser, onLogout }) {
   const [errorMsg, setErrorMsg] = useState('');
   const [feedback, setFeedback] = useState('');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const [pkgList, rentalList, trayList, alertList, envStats] = await Promise.all([
-        api.packages.list({ status: 'ACTIVE' }),
-        api.rentals.list(),
-        api.trays.list(),
-        api.alerts.list({ limit: 20 }),
-        api.sensors.latest(),
-      ]);
+  const fetchData = useCallback(() => Promise.all([
+    api.packages.list({ status: 'ACTIVE' }),
+    api.rentals.list(),
+    api.trays.list(),
+    api.alerts.list({ limit: 20 }),
+  ])
+    .then(async ([pkgList, rentalList, trayList, alertList]) => {
+      const customerTrays = Array.isArray(trayList) ? trayList : [];
+      const firstRoomTray = customerTrays.find((tray) => tray.room_id != null);
+      const envStats = firstRoomTray ? await api.sensors.latest(firstRoomTray.room_id) : null;
       const pkgs = Array.isArray(pkgList) ? pkgList : [];
       setPackages(pkgs);
-      if (pkgs.length > 0 && !selectedPackageId) {
-        setSelectedPackageId(String(pkgs[0].id));
+      if (pkgs.length > 0) {
+        setSelectedPackageId((previous) => previous || String(pkgs[0].id));
       }
       setRentals(Array.isArray(rentalList) ? rentalList : []);
-      setTrays(Array.isArray(trayList) ? trayList : []);
+      setTrays(customerTrays);
       setAlerts(Array.isArray(alertList) ? alertList : []);
       setEnv(envStats || null);
-    } catch (err) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedPackageId]);
+      setEnvironmentRoom(firstRoomTray?.room_name || '');
+      setErrorMsg('');
+    })
+    .catch((err) => setErrorMsg(err.message))
+    .finally(() => setLoading(false)), []);
+
+  const loadData = useCallback(() => {
+    setLoading(true);
+    setErrorMsg('');
+    return fetchData();
+  }, [fetchData]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    fetchData();
+  }, [fetchData]);
 
   const handleSubmitRental = async (e) => {
     e.preventDefault();
@@ -152,6 +157,9 @@ export default function CustomerPortal({ currentUser, onLogout }) {
         )}
 
         {/* Môi trường hiện tại */}
+        <p className="text-sm text-gray-500">
+          {environmentRoom ? `Môi trường: ${environmentRoom}` : 'Chưa có phòng với khay đang thuê.'}
+        </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
             <p className="text-xs text-gray-500">Nhiệt độ phòng</p>
@@ -186,7 +194,7 @@ export default function CustomerPortal({ currentUser, onLogout }) {
               >
                 {packages.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} — {formatCurrency(p.price)} ({p.duration_days} ngày)
+                    {p.name} — {formatCurrency(p.price)} ({p.durationDays ?? p.duration_days} ngày)
                   </option>
                 ))}
               </select>

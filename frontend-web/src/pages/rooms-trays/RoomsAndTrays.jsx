@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import api from '../../services/api';
 
 const TRAY_STATUS_BADGE = {
@@ -18,7 +18,10 @@ const STAGE_LABELS = {
 };
 
 export default function RoomsAndTrays({ rooms = [], onRefresh }) {
-  const [selectedRoomId, setSelectedRoomId] = useState(rooms[0]?.id ?? null);
+  const [requestedRoomId, setSelectedRoomId] = useState(rooms[0]?.id ?? null);
+  const selectedRoomId = rooms.some((room) => room.id === requestedRoomId)
+    ? requestedRoomId
+    : rooms[0]?.id ?? null;
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTrayId, setSelectedTrayId] = useState(null);
@@ -49,16 +52,6 @@ export default function RoomsAndTrays({ rooms = [], onRefresh }) {
     growth_day: 0,
     growth_total_days: 30,
   });
-
-  useEffect(() => {
-    if (rooms.length === 0) {
-      setSelectedRoomId(null);
-      return;
-    }
-    if (!rooms.some((r) => r.id === selectedRoomId)) {
-      setSelectedRoomId(rooms[0].id);
-    }
-  }, [rooms, selectedRoomId]);
 
   const currentRoom = rooms.find((r) => r.id === selectedRoomId) || null;
   const selectedTray =

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 
 const formatCurrency = (v) => `${Number(v || 0).toLocaleString('vi-VN')} đ`;
@@ -20,21 +20,19 @@ export default function Packages({ currentRole }) {
     status: 'ACTIVE',
   });
 
-  const loadPackages = useCallback(async () => {
+  const fetchPackages = useCallback(() => api.packages.list()
+    .then((data) => setPackages(Array.isArray(data) ? data : []))
+    .catch((err) => setErrorMsg(err.message))
+    .finally(() => setLoading(false)), []);
+
+  const loadPackages = useCallback(() => {
     setLoading(true);
-    try {
-      const data = await api.packages.list();
-      setPackages(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return fetchPackages();
+  }, [fetchPackages]);
 
   useEffect(() => {
-    loadPackages();
-  }, [loadPackages]);
+    fetchPackages();
+  }, [fetchPackages]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -141,7 +139,7 @@ export default function Packages({ currentRole }) {
                 <p className="text-xl font-bold text-emerald-600 mt-2">
                   {formatCurrency(pkg.price)}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">Thời hạn: {pkg.duration_days} ngày</p>
+                <p className="text-xs text-gray-500 mt-1">Thời hạn: {pkg.durationDays ?? pkg.duration_days} ngày</p>
                 <p className="text-xs text-gray-600 mt-3">{pkg.description || 'Không có mô tả'}</p>
               </div>
               <div className="flex gap-2 mt-4 pt-3 border-t border-gray-100">
@@ -151,7 +149,7 @@ export default function Packages({ currentRole }) {
                     setEditingPkg(pkg);
                     setForm({
                       name: pkg.name || '',
-                      duration_days: pkg.duration_days || 30,
+                      duration_days: pkg.durationDays ?? pkg.duration_days ?? 30,
                       price: pkg.price || 0,
                       description: pkg.description || '',
                       status: pkg.status || 'ACTIVE',

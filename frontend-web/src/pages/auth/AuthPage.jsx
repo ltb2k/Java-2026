@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import api, { saveAuthSession } from '../../services/api';
 
 export default function AuthPage({

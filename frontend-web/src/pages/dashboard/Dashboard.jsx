@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
 
 function StatCard({ title, value, description, color }) {
@@ -31,29 +31,30 @@ export default function Dashboard({
   const [actionMsg, setActionMsg] = useState('');
   const [busyId, setBusyId] = useState(null);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const [sumRes, histRes] = await Promise.all([
-        api.dashboard.summary(),
-        api.sensors.history({
-          room_id: selectedRoomId || undefined,
-          limit: 30,
-        }),
-      ]);
+  const fetchDashboard = useCallback(() => Promise.all([
+    api.dashboard.summary(),
+    api.sensors.history({
+      room_id: selectedRoomId || undefined,
+      limit: 30,
+    }),
+  ])
+    .then(([sumRes, histRes]) => {
       setSummary(sumRes);
       setHistory(Array.isArray(histRes) ? histRes : []);
-    } catch (err) {
-      setErrorMsg(err.message || 'Không thể tải dữ liệu Dashboard.');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedRoomId]);
+      setErrorMsg('');
+    })
+    .catch((err) => setErrorMsg(err.message || 'Không thể tải dữ liệu Dashboard.'))
+    .finally(() => setLoading(false)), [selectedRoomId]);
+
+  const loadDashboard = useCallback(() => {
+    setLoading(true);
+    setErrorMsg('');
+    return fetchDashboard();
+  }, [fetchDashboard]);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    fetchDashboard();
+  }, [fetchDashboard]);
 
   const handleToggleDevice = async (device) => {
     if (device.status === 'OFFLINE') return;
@@ -175,7 +176,11 @@ export default function Dashboard({
           </div>
           <select
             value={selectedRoomId}
-            onChange={(e) => setSelectedRoomId(e.target.value)}
+            onChange={(e) => {
+              setSelectedRoomId(e.target.value);
+              setLoading(true);
+              setErrorMsg('');
+            }}
             className="text-xs border border-gray-300 rounded-lg px-3 py-1.5 bg-white"
           >
             <option value="">Tất cả phòng (Lịch sử)</option>

@@ -4,12 +4,6 @@ const resolveApiBase = () => {
     const cleanRoot = envUrl.replace(/\/api$/, '');
     return `${cleanRoot}/api`;
   }
-  if (
-    typeof window !== 'undefined' &&
-    window.location.hostname.endsWith('.onrender.com')
-  ) {
-    return 'https://mushroom-backend-java.onrender.com/api';
-  }
   return '/api';
 };
 
@@ -79,7 +73,7 @@ async function request(method, path, { body, params, auth = true, download = fal
 
   if (res.ok && download) return res.blob();
   const text = await res.text();
-  let data = null;
+  let data;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {

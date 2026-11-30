@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import api from '../../services/api';
 
 const STATUS_BADGE = {

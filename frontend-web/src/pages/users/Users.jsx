@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 
 const ROLE_BADGE = {
@@ -23,24 +23,25 @@ export default function Users({ currentRole }) {
     role: 'OPERATOR',
   });
 
-  const loadUsers = useCallback(async () => {
+  const fetchUsers = useCallback(() => api.users.list({ search: search.trim() || undefined, limit: 100 })
+    .then((data) => {
+      setUsers(Array.isArray(data?.users) ? data.users : []);
+      setErrorMsg('');
+    })
+    .catch((err) => setErrorMsg(err.message))
+    .finally(() => setLoading(false)), [search]);
+
+  const loadUsers = useCallback(() => {
     setLoading(true);
     setErrorMsg('');
-    try {
-      const data = await api.users.list({ search: search.trim() || undefined, limit: 100 });
-      setUsers(Array.isArray(data?.users) ? data.users : []);
-    } catch (err) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
+    return fetchUsers();
+  }, [fetchUsers]);
 
   useEffect(() => {
     if (currentRole === 'Admin') {
-      loadUsers();
+      fetchUsers();
     }
-  }, [currentRole, loadUsers]);
+  }, [currentRole, fetchUsers]);
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
@@ -128,7 +129,11 @@ export default function Users({ currentRole }) {
               type="text"
               placeholder="Tìm theo tên hoặc email..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setLoading(true);
+                setErrorMsg('');
+              }}
               className="px-3 py-2 rounded-lg border border-gray-300 text-xs"
             />
           </div>

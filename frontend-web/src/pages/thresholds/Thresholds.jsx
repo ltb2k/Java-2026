@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import api from '../../services/api';
 
 const METRIC_LABELS = {
@@ -8,22 +8,26 @@ const METRIC_LABELS = {
 };
 
 export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) {
-  const [forms, setForms] = useState({});
+  const [draft, setDraft] = useState({ source: null, forms: {} });
   const [busyMetric, setBusyMetric] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  useEffect(() => {
-    const map = {};
-    (thresholds || []).forEach((t) => {
-      map[t.metric] = {
-        lower_bound: t.lower_bound ?? '',
-        upper_bound: t.upper_bound ?? '',
-        unit: t.unit || METRIC_LABELS[t.metric]?.unit || '',
-      };
+  const forms = Object.fromEntries(thresholds.map((threshold) => [
+    threshold.metric,
+    (draft.source === thresholds && draft.forms[threshold.metric]) || {
+      lower_bound: threshold.lower_bound ?? '',
+      upper_bound: threshold.upper_bound ?? '',
+      unit: threshold.unit || METRIC_LABELS[threshold.metric]?.unit || '',
+    },
+  ]));
+
+  const changeBound = (metric, field, value) => {
+    setDraft({
+      source: thresholds,
+      forms: { ...forms, [metric]: { ...forms[metric], [field]: value } },
     });
-    setForms(map);
-  }, [thresholds]);
+  };
 
   const handleSave = async (metric) => {
     const item = forms[metric];
@@ -92,10 +96,7 @@ export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) 
                       step="0.5"
                       value={form.lower_bound ?? ''}
                       onChange={(e) =>
-                        setForms((prev) => ({
-                          ...prev,
-                          [t.metric]: { ...prev[t.metric], lower_bound: e.target.value },
-                        }))
+                        changeBound(t.metric, 'lower_bound', e.target.value)
                       }
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
                     />
@@ -107,10 +108,7 @@ export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) 
                       step="0.5"
                       value={form.upper_bound ?? ''}
                       onChange={(e) =>
-                        setForms((prev) => ({
-                          ...prev,
-                          [t.metric]: { ...prev[t.metric], upper_bound: e.target.value },
-                        }))
+                        changeBound(t.metric, 'upper_bound', e.target.value)
                       }
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
                     />

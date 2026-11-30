@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 
 const STATUS_BADGE = {
@@ -27,37 +27,31 @@ export default function Harvest({ trays = [], onRefresh }) {
     notes: '',
   });
 
-  const loadHarvests = useCallback(async () => {
+  const fetchHarvests = useCallback(() => api.harvests.list()
+    .then((data) => setHarvests(Array.isArray(data) ? data : []))
+    .catch((err) => setErrorMsg(err.message))
+    .finally(() => setLoading(false)), []);
+
+  const loadHarvests = useCallback(() => {
     setLoading(true);
-    try {
-      const data = await api.harvests.list();
-      setHarvests(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return fetchHarvests();
+  }, [fetchHarvests]);
 
   useEffect(() => {
-    loadHarvests();
-  }, [loadHarvests]);
+    fetchHarvests();
+  }, [fetchHarvests]);
 
-  useEffect(() => {
-    if (trays.length > 0 && !planForm.tray_id) {
-      setPlanForm((p) => ({ ...p, tray_id: trays[0].id }));
-    }
-  }, [trays, planForm.tray_id]);
+  const planTrayId = planForm.tray_id || trays[0]?.id || '';
 
   const handleCreatePlan = async (e) => {
     e.preventDefault();
-    if (!planForm.tray_id) return;
+    if (!planTrayId) return;
     setBusy(true);
     setErrorMsg('');
     setSuccessMsg('');
     try {
       await api.harvests.create({
-        tray_id: Number(planForm.tray_id),
+        tray_id: Number(planTrayId),
         planned_date: planForm.planned_date || null,
         notes: planForm.notes.trim() || null,
       });
@@ -135,7 +129,7 @@ export default function Harvest({ trays = [], onRefresh }) {
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-1">Khay nấm</label>
           <select
-            value={planForm.tray_id}
+            value={planTrayId}
             onChange={(e) => setPlanForm({ ...planForm, tray_id: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white"
             required

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
 
 const STAGES = [
@@ -23,41 +23,38 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
   const activeTrays = useMemo(() => trays.filter((t) =>
     t.growth_stage !== 'COMPLETED' && t.status !== 'MAINTENANCE' && !t.is_archived
   ), [trays]);
-  const [selectedTrayId, setSelectedTrayId] = useState(activeTrays[0]?.id ?? null);
-  const [logs, setLogs] = useState([]);
-  const [stage, setStage] = useState('INCUBATION');
-  const [notes, setNotes] = useState('');
-  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [requestedTrayId, setSelectedTrayId] = useState(activeTrays[0]?.id ?? null);
+  const selectedTray = activeTrays.find((tray) => tray.id === requestedTrayId) || activeTrays[0] || null;
+  const selectedTrayId = selectedTray?.id ?? null;
+  const selectionKey = `${selectedTrayId}:${selectedTray?.growth_stage || ''}`;
+  const [draft, setDraft] = useState({ key: null, stage: 'INCUBATION', notes: '' });
+  const stage = draft.key === selectionKey ? draft.stage : selectedTray?.growth_stage || 'INCUBATION';
+  const notes = draft.key === selectionKey ? draft.notes : '';
+  const setStage = (value) => setDraft({ key: selectionKey, stage: value, notes });
+  const setNotes = (value) => setDraft({ key: selectionKey, stage, notes: value });
+  const [logResult, setLogResult] = useState({ key: null, logs: [] });
+  const logs = logResult.key === selectionKey ? logResult.logs : [];
+  const loadingLogs = selectedTrayId != null && logResult.key !== selectionKey;
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    if (!activeTrays.some((t) => t.id === selectedTrayId)) {
-      setSelectedTrayId(activeTrays[0]?.id ?? null);
-    }
-  }, [activeTrays, selectedTrayId]);
-
-  const selectedTray = activeTrays.find((t) => t.id === selectedTrayId) || null;
-
-  useEffect(() => {
     let current = true;
-    setNotes('');
-    if (!selectedTrayId) {
-      setLogs([]);
-      return;
-    }
-    if (selectedTray?.growth_stage) {
-      setStage(selectedTray.growth_stage);
-    }
-    setLoadingLogs(true);
+    if (!selectedTrayId) return;
     api.trays
       .growthLogs(selectedTrayId)
-      .then((data) => { if (current) setLogs(Array.isArray(data) ? data : []); })
-      .catch((err) => { if (current) setErrorMsg(err.message); })
-      .finally(() => { if (current) setLoadingLogs(false); });
+      .then((data) => {
+        if (current) setLogResult({ key: selectionKey, logs: Array.isArray(data) ? data : [] });
+      })
+      .catch((err) => {
+        if (current) {
+          setErrorMsg(err.message);
+          setLogResult({ key: selectionKey, logs: [] });
+        }
+      });
     return () => { current = false; };
-  }, [selectedTrayId, selectedTray?.growth_stage]);
+  }, [selectedTrayId, selectionKey]);
 
   const handleUpdateStage = async (e) => {
     e.preventDefault();
@@ -70,7 +67,7 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
       setNotes('');
       setSuccessMsg(`Đã cập nhật giai đoạn sang "${STAGE_LABELS[stage] || stage}".`);
       const updatedLogs = await api.trays.growthLogs(selectedTrayId);
-      setLogs(Array.isArray(updatedLogs) ? updatedLogs : []);
+      setLogResult({ key: selectionKey, logs: Array.isArray(updatedLogs) ? updatedLogs : [] });
       if (onRefresh) await onRefresh();
     } catch (err) {
       setErrorMsg(err.message);
@@ -103,7 +100,13 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
                 key={t.id}
                 type="button"
                 disabled={busy}
-                onClick={() => setSelectedTrayId(t.id)}
+                onClick={() => {
+                  if (t.id !== selectedTrayId) {
+                    setDraft({ key: null, stage: 'INCUBATION', notes: '' });
+                    setLogResult({ key: null, logs: [] });
+                  }
+                  setSelectedTrayId(t.id);
+                }}
                 className={`w-full text-left p-3 rounded-lg border transition cursor-pointer ${
                   t.id === selectedTrayId
                     ? 'border-emerald-500 bg-emerald-50/50'
