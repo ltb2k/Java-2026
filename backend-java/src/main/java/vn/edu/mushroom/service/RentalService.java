@@ -7,6 +7,9 @@ import vn.edu.mushroom.dto.request.AssignTraysRequest;
 import vn.edu.mushroom.dto.request.CancelRentalRequest;
 import vn.edu.mushroom.dto.request.RejectRentalRequest;
 import vn.edu.mushroom.dto.request.RentalRequest;
+import vn.edu.mushroom.dto.request.TrayOutcomeRequest;
+import vn.edu.mushroom.entity.enums.GrowthStage;
+import java.math.BigDecimal;
 import vn.edu.mushroom.dto.response.RentalResponse;
 import vn.edu.mushroom.entity.*;
 import vn.edu.mushroom.entity.enums.PackageStatus;
@@ -29,6 +32,7 @@ public class RentalService {
     private final UserRepository userRepository;
     private final RentalPackageRepository packageRepository;
     private final TrayRepository trayRepository;
+    private final GrowthLogRepository growthLogRepository;
     private final LinkCodeRepository linkCodeRepository;
 
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -109,7 +113,7 @@ public class RentalService {
 
     @Transactional
     public RentalResponse approveRental(Integer rentalId, Integer staffId) {
-        Rental rental = rentalRepository.findById(rentalId)
+        Rental rental = rentalRepository.findForUpdate(rentalId)
                 .orElseThrow(() -> AppException.notFound("Yêu cầu thuê không tồn tại"));
 
         if (rental.getStatus() != RentalStatus.PENDING) {
@@ -126,7 +130,7 @@ public class RentalService {
 
     @Transactional
     public RentalResponse rejectRental(Integer rentalId, Integer staffId, RejectRentalRequest request) {
-        Rental rental = rentalRepository.findById(rentalId)
+        Rental rental = rentalRepository.findForUpdate(rentalId)
                 .orElseThrow(() -> AppException.notFound("Yêu cầu thuê không tồn tại"));
 
         if (rental.getStatus() != RentalStatus.PENDING) {
@@ -144,7 +148,7 @@ public class RentalService {
 
     @Transactional
     public Map<String, Object> assignTrays(Integer rentalId, Integer staffId, AssignTraysRequest request) {
-        Rental rental = rentalRepository.findById(rentalId)
+        Rental rental = rentalRepository.findForUpdate(rentalId)
                 .orElseThrow(() -> AppException.notFound("Yêu cầu thuê không tồn tại"));
 
         if (rental.getStatus() != RentalStatus.APPROVED && rental.getStatus() != RentalStatus.PENDING) {
@@ -152,14 +156,21 @@ public class RentalService {
         }
 
         List<Integer> trayIds = request.getTray_ids();
-        List<Tray> trays = trayRepository.findAllById(trayIds);
+        if (trayIds == null || trayIds.size() != rental.getQuantity()) {
+            throw AppException.badRequest("Vui lòng gán đúng " + rental.getQuantity() + " khay cho hợp đồng này");
+        }
+        Set<Integer> distinctTrayIds = new HashSet<>(trayIds);
+        if (distinctTrayIds.size() != trayIds.size() || distinctTrayIds.contains(null)) {
+            throw AppException.badRequest("Danh sách khay phải gồm các ID hợp lệ và không trùng nhau");
+        }
+        List<Tray> trays = trayRepository.lockForAssignment(trayIds);
 
         if (trays.size() != trayIds.size()) {
             throw AppException.badRequest("Một hoặc nhiều khay không tồn tại");
         }
 
         for (Tray tray : trays) {
-            if (tray.getIsArchived() || tray.getStatus() != TrayStatus.AVAILABLE) {
+            if (tray.getCleaningRentalId() != null || tray.getIsArchived() || tray.getStatus() != TrayStatus.AVAILABLE) {
                 throw AppException.badRequest("Khay " + tray.getCode() + " không ở trạng thái sẵn sàng (AVAILABLE) để gán");
             }
         }
@@ -239,7 +250,11 @@ public class RentalService {
 
         // Update assigned trays to RENTED
         if (activeRental.getAssignedTrays() != null) {
-            activeRental.getAssignedTrays().forEach(t -> t.setStatus(TrayStatus.RENTED));
+            activeRental.getAssignedTrays().forEach(t -> {
+                t.setStatus(TrayStatus.RENTED);
+                growthLogRepository.save(GrowthLog.builder().tray(t).rentalId(activeRental.getId())
+                        .stage(t.getGrowthStage()).notes("Bắt đầu kỳ thuê").build());
+            });
             trayRepository.saveAll(activeRental.getAssignedTrays());
         }
 
@@ -247,8 +262,95 @@ public class RentalService {
     }
 
     @Transactional
-    public RentalResponse cancelRental(Integer rentalId, Integer userId, String role, CancelRentalRequest request) {
+    public void finalizeTray(Integer rentalId, Integer trayId, Integer staffId, TrayOutcomeRequest request) {
+        Rental rental = lockedRental(rentalId);
+        if (rental.getStatus() != RentalStatus.ACTIVE)
+            throw AppException.badRequest("Chỉ chốt kết quả cho hợp đồng đang hoạt động");
+        trayRepository.lockForAssignment(List.of(trayId));
+        Set<Tray> trays = rental.cycleTrays();
+        if (trays.size() != rental.getQuantity())
+            throw AppException.conflict("Số khay đã gán chưa khớp với hợp đồng");
+        Tray tray = memberTray(trays, trayId);
+        if (rental.getOutcomes().containsKey(trayId))
+            throw AppException.conflict("Khay này đã chốt kết quả");
+        rental.getOutcomes().put(trayId, new TrayOutcome(tray.getCode(), request.quantityKg(), request.quality().trim(), staffId));
+        if (tray.getGrowthStage() != GrowthStage.COMPLETED) {
+            tray.setGrowthStage(GrowthStage.COMPLETED);
+            growthLogRepository.save(GrowthLog.builder().tray(tray).rentalId(rentalId)
+                    .stage(GrowthStage.COMPLETED).notes("Chốt kết quả cuối kỳ")
+                    .createdBy(userRepository.getReferenceById(staffId)).build());
+        }
+        if (rental.getOutcomes().size() == trays.size()) {
+            rental.setCompletionReport(buildReport(rental));
+            rental.setStatus(RentalStatus.COMPLETED);
+            trays.forEach(t -> awaitCleaning(rental, t));
+        }
+    }
+
+    private String buildReport(Rental rental) {
+        StringBuilder report = new StringBuilder("BÁO CÁO KẾT QUẢ HỢP ĐỒNG #").append(rental.getId())
+                .append("\nKhách hàng: ").append(rental.getCustomer().getFullName())
+                .append("\nGói thuê: ").append(rental.getRentalPackage() == null ? "—" : rental.getRentalPackage().getName())
+                .append("\nNgày chốt: ").append(LocalDate.now()).append("\n");
+        BigDecimal total = BigDecimal.ZERO;
+        for (var entry : new TreeMap<>(rental.getOutcomes()).entrySet()) {
+            TrayOutcome outcome = entry.getValue();
+            report.append("\n").append(outcome.getTrayCode()).append(": ")
+                    .append(outcome.getQuantityKg().stripTrailingZeros().toPlainString()).append(" kg — ")
+                    .append(outcome.getQuality()).append("\n");
+            report.append("Nhật ký sinh trưởng:\n");
+            for (GrowthLog log : growthLogRepository.findForReport(rental.getId(), entry.getKey())) {
+                report.append("  ").append(log.getCreatedAt().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                        .append(" | ").append(log.getStage().displayName())
+                        .append(" | ").append(log.getCreatedBy() == null ? "Hệ thống" : log.getCreatedBy().getFullName());
+                if (log.getNotes() != null && !log.getNotes().isBlank()) report.append(" | ").append(log.getNotes());
+                report.append('\n');
+            }
+            total = total.add(outcome.getQuantityKg());
+        }
+        return report.append("\nTổng sản lượng: ").append(total.stripTrailingZeros().toPlainString()).append(" kg\n").toString();
+    }
+
+    @Transactional(readOnly = true)
+    public String report(Integer rentalId, Integer customerId) {
         Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> AppException.notFound("Không tìm thấy hợp đồng"));
+        if (!rental.getCustomer().getId().equals(customerId))
+            throw AppException.forbidden("Báo cáo không thuộc tài khoản này");
+        if (rental.getStatus() != RentalStatus.COMPLETED || rental.getCompletionReport() == null)
+            throw AppException.badRequest("Hợp đồng chưa có báo cáo đã chốt");
+        return rental.getCompletionReport();
+    }
+
+    private Rental lockedRental(Integer id) {
+        return rentalRepository.findForUpdate(id).orElseThrow(() -> AppException.notFound("Không tìm thấy hợp đồng"));
+    }
+
+    private Tray memberTray(Set<Tray> trays, Integer id) {
+        return trays.stream().filter(t -> id.equals(t.getId())).findFirst()
+                .orElseThrow(() -> AppException.badRequest("Khay không thuộc hợp đồng"));
+    }
+
+    private void awaitCleaning(Rental rental, Tray tray) {
+        tray.setCleaningRentalId(rental.getId());
+        tray.setStatus(TrayStatus.MAINTENANCE);
+    }
+
+    @Transactional
+    public void confirmCleaning(Integer rentalId, Integer trayId) {
+        Rental rental = lockedRental(rentalId);
+        Tray tray = memberTray(rental.cycleTrays(), trayId);
+        if (!rentalId.equals(tray.getCleaningRentalId()))
+            throw AppException.conflict("Khay không chờ xác nhận vệ sinh cho hợp đồng này");
+        tray.setCleaningRentalId(null);
+        tray.setGrowthStage(GrowthStage.PREPARATION);
+        tray.setGrowthDay(1);
+        tray.setStatus(tray.getIsArchived() ? TrayStatus.MAINTENANCE : TrayStatus.AVAILABLE);
+    }
+
+    @Transactional
+    public RentalResponse cancelRental(Integer rentalId, Integer userId, String role, CancelRentalRequest request) {
+        Rental rental = rentalRepository.findForUpdate(rentalId)
                 .orElseThrow(() -> AppException.notFound("Yêu cầu thuê không tồn tại"));
 
         if ("CUSTOMER".equals(role)) {
@@ -260,8 +362,12 @@ public class RentalService {
             }
         }
 
-        // Release trays back to AVAILABLE
-        if (rental.getAssignedTrays() != null) {
+        if (rental.getStatus() == RentalStatus.COMPLETED || rental.getStatus() == RentalStatus.CANCELLED ||
+                rental.getStatus() == RentalStatus.REJECTED || !rental.getOutcomes().isEmpty())
+            throw AppException.badRequest("Không thể hủy hợp đồng đã đóng hoặc đã chốt kết quả khay");
+        if (rental.getStatus() == RentalStatus.ACTIVE) {
+            rental.cycleTrays().forEach(t -> awaitCleaning(rental, t));
+        } else if (rental.getAssignedTrays() != null) {
             rental.getAssignedTrays().forEach(t -> t.setStatus(TrayStatus.AVAILABLE));
             trayRepository.saveAll(rental.getAssignedTrays());
         }

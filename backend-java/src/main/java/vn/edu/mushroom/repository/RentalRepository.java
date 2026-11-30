@@ -1,6 +1,9 @@
 package vn.edu.mushroom.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,6 +25,14 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
         @Param("customerId") Integer customerId,
         @Param("status") RentalStatus status
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Rental r WHERE r.id = :id")
+    Optional<Rental> findForUpdate(@Param("id") Integer id);
+
+    @Query("SELECT r.id FROM Rental r WHERE r.status = 'ACTIVE' AND " +
+           "(r.primaryTray.id = :id OR :id IN (SELECT t.id FROM r.assignedTrays t))")
+    Optional<Integer> findActiveIdForTray(@Param("id") Integer id);
 
     long countByStatus(RentalStatus status);
 

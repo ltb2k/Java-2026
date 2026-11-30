@@ -111,6 +111,28 @@ public class RentalController {
         return ResponseEntity.ok(resp);
     }
 
+    @PostMapping("/{id}/trays/{trayId}/result")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void finalizeTray(@PathVariable Integer id, @PathVariable Integer trayId,
+            @Valid @RequestBody TrayOutcomeRequest request, @AuthenticationPrincipal UserPrincipal principal) {
+        rentalService.finalizeTray(id, trayId, principal.id(), request);
+    }
+
+    @PostMapping("/{id}/trays/{trayId}/clean")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmCleaning(@PathVariable Integer id, @PathVariable Integer trayId) {
+        rentalService.confirmCleaning(id, trayId);
+    }
+
+    @GetMapping(value = "/{id}/report", produces = "text/plain;charset=UTF-8")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<String> report(@PathVariable Integer id, @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=\"hop-dong-" + id + ".txt\"")
+                .body(rentalService.report(id, principal.id()));
+    }
+
     @PostMapping("/{id}/cancel")
     @Operation(summary = "Hủy yêu cầu thuê (Customer chỉ được hủy khi PENDING; Staff có thể hủy kèm lý do)")
     public ResponseEntity<Map<String, Object>> cancelRental(

@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.Map;
+import java.util.HashMap;
 
 @Entity
 @Table(name = "rentals")
@@ -70,6 +72,20 @@ public class Rental {
     )
     @Builder.Default
     private Set<Tray> assignedTrays = new HashSet<>();
+
+    @ElementCollection
+    @CollectionTable(name = "rental_tray_outcomes", joinColumns = @JoinColumn(name = "rental_id"))
+    @MapKeyColumn(name = "tray_id")
+    @Builder.Default
+    private Map<Integer, TrayOutcome> outcomes = new HashMap<>();
+
+    @Column(columnDefinition = "TEXT")
+    private String completionReport;
+
+    public Set<Tray> cycleTrays() {
+        if (assignedTrays.isEmpty() && primaryTray != null) return Set.of(primaryTray);
+        return assignedTrays;
+    }
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

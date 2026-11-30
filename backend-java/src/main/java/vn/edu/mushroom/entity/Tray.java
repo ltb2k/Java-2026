@@ -8,6 +8,7 @@ import vn.edu.mushroom.entity.enums.TrayStatus;
 import java.time.OffsetDateTime;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "trays")
 @Getter
 @Setter
@@ -41,6 +42,8 @@ public class Tray {
     @Builder.Default
     private GrowthStage growthStage = GrowthStage.PREPARATION;
 
+    private Integer cleaningRentalId;
+
     @Column(name = "growth_day", nullable = false)
     @Builder.Default
     private Integer growthDay = 1;
@@ -62,6 +65,10 @@ public class Tray {
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public boolean isGrowthClosed() {
+        return growthStage == GrowthStage.COMPLETED || status == TrayStatus.MAINTENANCE || Boolean.TRUE.equals(isArchived);
+    }
 
     @PrePersist
     protected void onCreate() {

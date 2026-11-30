@@ -78,6 +78,11 @@ public class HarvestService {
         Harvest harvest = harvestRepository.findById(id)
                 .orElseThrow(() -> AppException.notFound("Bản ghi thu hoạch không tồn tại"));
 
+        Tray tray = harvest.getTray();
+        if (tray != null) {
+            tray = trayRepository.lockForAssignment(List.of(tray.getId())).get(0);
+            if (tray.isGrowthClosed()) throw AppException.conflict("Khay đã kết thúc theo dõi sinh trưởng");
+        }
         BigDecimal qty = request.getQuantity_kg();
         if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
             throw AppException.badRequest("Sản lượng thu hoạch (kg) phải lớn hơn 0");
@@ -97,12 +102,12 @@ public class HarvestService {
         Harvest savedHarvest = harvestRepository.save(harvest);
 
         // Update tray status and growth stage
-        Tray tray = harvest.getTray();
         if (tray != null) {
             tray.setGrowthStage(GrowthStage.HARVESTED);
             trayRepository.save(tray);
 
             GrowthLog log = GrowthLog.builder()
+                    .rentalId(rentalRepository.findActiveIdForTray(tray.getId()).orElse(null))
                     .tray(tray)
                     .stage(GrowthStage.HARVESTED)
                     .notes("Thu hoạch hoàn tất: " + qty + " kg (chất lượng: " + qualityGrade + ")")

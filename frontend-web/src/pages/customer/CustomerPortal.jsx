@@ -74,6 +74,20 @@ export default function CustomerPortal({ currentUser, onLogout }) {
     }
   };
 
+  const downloadReport = async (id) => {
+    setErrorMsg('');
+    try {
+      const url = URL.createObjectURL(await api.rentals.report(id));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `hop-dong-${id}.txt`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
   const handleLinkTray = async (e) => {
     e.preventDefault();
     if (!linkCode.trim()) return;
@@ -279,6 +293,11 @@ export default function CustomerPortal({ currentUser, onLogout }) {
                     </p>
                   </div>
                   <span className="text-xs text-gray-400">
+                    {r.report_available && (
+                      <button onClick={() => downloadReport(r.id)} className="block text-blue-700 underline">
+                        Tải báo cáo (.txt)
+                      </button>
+                    )}
                     {r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : ''}
                   </span>
                 </div>

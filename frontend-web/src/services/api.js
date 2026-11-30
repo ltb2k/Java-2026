@@ -50,7 +50,7 @@ export function clearAuthSession() {
   localStorage.removeItem(USER_KEY);
 }
 
-async function request(method, path, { body, params, auth = true } = {}) {
+async function request(method, path, { body, params, auth = true, download = false } = {}) {
   const url = new URL(`${API_BASE}${path}`, window.location.origin);
   if (params) {
     Object.entries(params).forEach(([k, v]) => {
@@ -77,6 +77,7 @@ async function request(method, path, { body, params, auth = true } = {}) {
     throw new Error('Không thể kết nối đến máy chủ Backend. Vui lòng kiểm tra dịch vụ API.');
   }
 
+  if (res.ok && download) return res.blob();
   const text = await res.text();
   let data = null;
   try {
@@ -169,6 +170,9 @@ export const api = {
     approve: (id) => request('POST', `/rentals/${id}/approve`),
     reject: (id, reason) =>
       request('POST', `/rentals/${id}/reject`, { body: { reason } }),
+    finalizeTray: (id, trayId, body) => request('POST', `/rentals/${id}/trays/${trayId}/result`, { body }),
+    confirmCleaning: (id, trayId) => request('POST', `/rentals/${id}/trays/${trayId}/clean`),
+    report: (id) => request('GET', `/rentals/${id}/report`, { download: true }),
     assignTrays: (id, tray_ids) =>
       request('POST', `/rentals/${id}/assign-trays`, { body: { tray_ids } }),
     link: (code) => request('POST', '/rentals/link', { body: { code } }),

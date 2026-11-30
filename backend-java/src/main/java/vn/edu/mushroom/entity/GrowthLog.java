@@ -23,6 +23,8 @@ public class GrowthLog {
     @JoinColumn(name = "tray_id", nullable = false)
     private Tray tray;
 
+    private Integer rentalId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "stage", nullable = false, length = 30)
     private GrowthStage stage;

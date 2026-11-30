@@ -38,6 +38,7 @@ public class RentalResponse {
     private String approved_by_name;
     @Builder.Default
     private List<TraySimpleDto> trays = new ArrayList<>();
+    private boolean report_available;
     private String active_link_code;
     private OffsetDateTime link_code_expires_at;
     private OffsetDateTime link_code_used_at;
@@ -54,15 +55,19 @@ public class RentalResponse {
         private Integer room_id;
         private String status;
         private String growth_stage;
+        private boolean finalized;
+        private boolean awaiting_cleaning;
     }
 
     public static RentalResponse fromEntity(Rental rental) {
         if (rental == null) return null;
         List<TraySimpleDto> trayDtos = new ArrayList<>();
         if (rental.getAssignedTrays() != null) {
-            rental.getAssignedTrays().forEach(t -> {
+            rental.cycleTrays().forEach(t -> {
                 trayDtos.add(TraySimpleDto.builder()
                         .id(t.getId())
+                        .finalized(rental.getOutcomes().containsKey(t.getId()))
+                        .awaiting_cleaning(rental.getId().equals(t.getCleaningRentalId()))
                         .code(t.getCode())
                         .room_id(t.getRoom() != null ? t.getRoom().getId() : null)
                         .status(t.getStatus() != null ? t.getStatus().name() : null)
@@ -90,6 +95,7 @@ public class RentalResponse {
                 .duration_days(rental.getRentalPackage() != null ? rental.getRentalPackage().getDurationDays() : null)
                 .package_price(rental.getRentalPackage() != null ? rental.getRentalPackage().getPrice() : null)
                 .approved_by_name(rental.getApprovedBy() != null ? rental.getApprovedBy().getFullName() : null)
+                .report_available(rental.getCompletionReport() != null)
                 .trays(trayDtos)
                 .created_at(rental.getCreatedAt())
                 .updated_at(rental.getUpdatedAt())

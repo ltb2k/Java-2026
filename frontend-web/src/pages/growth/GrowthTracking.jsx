@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
 
 const STAGES = [
@@ -20,7 +20,10 @@ const STAGE_LABELS = {
 };
 
 export default function GrowthTracking({ trays = [], onRefresh }) {
-  const [selectedTrayId, setSelectedTrayId] = useState(trays[0]?.id ?? null);
+  const activeTrays = useMemo(() => trays.filter((t) =>
+    t.growth_stage !== 'COMPLETED' && t.status !== 'MAINTENANCE' && !t.is_archived
+  ), [trays]);
+  const [selectedTrayId, setSelectedTrayId] = useState(activeTrays[0]?.id ?? null);
   const [logs, setLogs] = useState([]);
   const [stage, setStage] = useState('INCUBATION');
   const [notes, setNotes] = useState('');
@@ -30,14 +33,16 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    if (trays.length > 0 && !trays.some((t) => t.id === selectedTrayId)) {
-      setSelectedTrayId(trays[0].id);
+    if (!activeTrays.some((t) => t.id === selectedTrayId)) {
+      setSelectedTrayId(activeTrays[0]?.id ?? null);
     }
-  }, [trays, selectedTrayId]);
+  }, [activeTrays, selectedTrayId]);
 
-  const selectedTray = trays.find((t) => t.id === selectedTrayId) || null;
+  const selectedTray = activeTrays.find((t) => t.id === selectedTrayId) || null;
 
   useEffect(() => {
+    let current = true;
+    setNotes('');
     if (!selectedTrayId) {
       setLogs([]);
       return;
@@ -48,9 +53,10 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
     setLoadingLogs(true);
     api.trays
       .growthLogs(selectedTrayId)
-      .then((data) => setLogs(Array.isArray(data) ? data : []))
-      .catch((err) => setErrorMsg(err.message))
-      .finally(() => setLoadingLogs(false));
+      .then((data) => { if (current) setLogs(Array.isArray(data) ? data : []); })
+      .catch((err) => { if (current) setErrorMsg(err.message); })
+      .finally(() => { if (current) setLoadingLogs(false); });
+    return () => { current = false; };
   }, [selectedTrayId, selectedTray?.growth_stage]);
 
   const handleUpdateStage = async (e) => {
@@ -89,13 +95,14 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
           <h3 className="text-base font-semibold text-gray-800 mb-3">
-            Chọn khay nấm ({trays.length})
+            Chọn khay nấm ({activeTrays.length})
           </h3>
           <div className="space-y-2 max-h-[480px] overflow-y-auto">
-            {trays.map((t) => (
+            {activeTrays.map((t) => (
               <button
                 key={t.id}
                 type="button"
+                disabled={busy}
                 onClick={() => setSelectedTrayId(t.id)}
                 className={`w-full text-left p-3 rounded-lg border transition cursor-pointer ${
                   t.id === selectedTrayId
@@ -137,7 +144,7 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
                       onChange={(e) => setStage(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white"
                     >
-                      {STAGES.map((s) => (
+                      {STAGES.slice(Math.max(0, STAGES.indexOf(selectedTray.growth_stage))).map((s) => (
                         <option key={s} value={s}>
                           {STAGE_LABELS[s]} ({s})
                         </option>
@@ -180,7 +187,7 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
                       <div key={log.id} className="py-3">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-gray-800">
-                            {log.previous_stage || '—'} → {log.new_stage}
+                            {STAGE_LABELS[log.stage] || log.stage}
                           </span>
                           <span className="text-xs text-gray-400">
                             {log.created_at ? new Date(log.created_at).toLocaleString('vi-VN') : ''}
@@ -188,7 +195,7 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
                         </div>
                         {log.notes && <p className="text-xs text-gray-600 mt-1">{log.notes}</p>}
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Người cập nhật: {log.updated_by_name || 'Hệ thống'}
+                          Người cập nhật: {log.recorder_name || 'Hệ thống'}
                         </p>
                       </div>
                     ))}
@@ -198,7 +205,7 @@ export default function GrowthTracking({ trays = [], onRefresh }) {
             </>
           ) : (
             <div className="bg-white rounded-xl border border-gray-200 p-6 text-sm text-gray-500">
-              Chọn một khay nấm để xem và cập nhật tiến trình sinh trưởng.
+              Chưa có khay đang theo dõi sinh trưởng.
             </div>
           )}
         </div>

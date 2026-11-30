@@ -1,5 +1,7 @@
 package vn.edu.mushroom.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,10 @@ import java.util.Optional;
 @Repository
 public interface TrayRepository extends JpaRepository<Tray, Integer> {
     Optional<Tray> findByCode(String code);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Tray t WHERE t.id IN :ids ORDER BY t.id")
+    List<Tray> lockForAssignment(@Param("ids") List<Integer> ids);
+
     boolean existsByCode(String code);
 
     long countByRoomIdAndIsArchivedFalse(Integer roomId);

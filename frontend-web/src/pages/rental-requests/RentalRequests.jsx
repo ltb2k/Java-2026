@@ -69,9 +69,11 @@ export default function RentalRequests({ trays = [], onRefresh }) {
     }
   };
 
+  const hasExactTrayCount = assignModal != null && selectedTrayIds.length === assignModal.quantity;
+
   const handleAssignSubmit = async (e) => {
     e.preventDefault();
-    if (!assignModal || selectedTrayIds.length === 0) return;
+    if (!hasExactTrayCount) return;
     setBusyId(`ass-${assignModal.id}`);
     setErrorMsg('');
     setSuccessMsg('');
@@ -80,6 +82,23 @@ export default function RentalRequests({ trays = [], onRefresh }) {
       setAssignModal(null);
       setSelectedTrayIds([]);
       setSuccessMsg(`Đã phân bổ khay cho hợp đồng #${assignModal.id}.`);
+      await loadRentals();
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const saveTrayAction = async (r, t, values) => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    setBusyId(`cycle-${r.id}`);
+    try {
+      if (values) await api.rentals.finalizeTray(r.id, t.id, values);
+      else await api.rentals.confirmCleaning(r.id, t.id);
+      setSuccessMsg(values ? `Đã chốt kết quả khay ${t.code}.` : `Đã xác nhận vệ sinh khay ${t.code}.`);
       await loadRentals();
       if (onRefresh) await onRefresh();
     } catch (err) {
@@ -161,6 +180,35 @@ export default function RentalRequests({ trays = [], onRefresh }) {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right space-x-2">
+                      {r.trays.map((t) => {
+                        if (t.awaiting_cleaning) return (
+                          <button key={t.id} disabled={busyId === `cycle-${r.id}`}
+                            className="block text-blue-700 underline"
+                            onClick={() => saveTrayAction(r, t)}>
+                            Xác nhận đã vệ sinh {t.code}
+                          </button>
+                        );
+                        if (r.status !== 'ACTIVE') return null;
+                        if (t.finalized) return <p key={t.id}>{t.code} · Đã chốt</p>;
+                        return (
+                          <form key={t.id} className="mb-2 grid gap-1 text-left" onSubmit={(event) => {
+                            event.preventDefault();
+                            const data = new FormData(event.currentTarget);
+                            saveTrayAction(r, t, { quantityKg: Number(data.get('kg')), quality: data.get('quality') });
+                          }}>
+                            <label>Sản lượng cuối kỳ {t.code} (kg)
+                              <input className="block w-full border rounded px-2" name="kg"
+                                type="number" min="0" max="999999999.999" step="0.001" required />
+                            </label>
+                            <label>Chất lượng / kết quả {t.code}
+                              <input className="block w-full border rounded px-2" name="quality" maxLength={200} required />
+                            </label>
+                            <button disabled={busyId === `cycle-${r.id}`} className="text-blue-700 underline">
+                              Chốt kết quả {t.code}
+                            </button>
+                          </form>
+                        );
+                      })}
                       {r.status === 'PENDING' && (
                         <>
                           <button
@@ -211,6 +259,9 @@ export default function RentalRequests({ trays = [], onRefresh }) {
             <h3 className="text-base font-bold text-gray-800">
               Gán khay cho hợp đồng #{assignModal.id} (Cần {assignModal.quantity} khay)
             </h3>
+            <p className="text-sm text-slate-600" aria-live="polite">
+              Đã chọn {selectedTrayIds.length}/{assignModal.quantity} khay.
+            </p>
             {availableTrays.length === 0 ? (
               <p className="text-xs text-red-600">Không còn khay trống (AVAILABLE) nào.</p>
             ) : (
@@ -220,6 +271,7 @@ export default function RentalRequests({ trays = [], onRefresh }) {
                     <input
                       type="checkbox"
                       checked={selectedTrayIds.includes(t.id)}
+                      disabled={hasExactTrayCount && !selectedTrayIds.includes(t.id)}
                       onChange={(e) => {
                         if (e.target.checked) {
                           setSelectedTrayIds((prev) => [...prev, t.id]);
@@ -243,7 +295,7 @@ export default function RentalRequests({ trays = [], onRefresh }) {
               </button>
               <button
                 type="submit"
-                disabled={selectedTrayIds.length === 0 || busyId === `ass-${assignModal.id}`}
+                disabled={!hasExactTrayCount || busyId === `ass-${assignModal.id}`}
                 className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 Xác nhận gán khay

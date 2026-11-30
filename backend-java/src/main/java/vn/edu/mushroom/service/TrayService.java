@@ -104,7 +104,7 @@ public class TrayService {
 
     @Transactional
     public TrayResponse updateTray(Integer id, TrayRequest request) {
-        Tray tray = trayRepository.findById(id)
+        Tray tray = trayRepository.lockForAssignment(List.of(id)).stream().findFirst()
                 .orElseThrow(() -> AppException.notFound("Khay trồng không tồn tại"));
 
         if (request.getCode() != null) {
@@ -127,7 +127,11 @@ public class TrayService {
             tray.setRentalPackage(pkg);
         }
 
-        if (request.getStatus() != null) tray.setStatus(request.getStatus());
+        if (request.getStatus() != null && request.getStatus() != tray.getStatus()) {
+            if (tray.getCleaningRentalId() != null || tray.getStatus() == TrayStatus.RENTED || tray.getStatus() == TrayStatus.ASSIGNED)
+                throw AppException.conflict("Trạng thái khay đang được quản lý theo hợp đồng thuê");
+            tray.setStatus(request.getStatus());
+        }
         if (request.getGrowth_day() != null) tray.setGrowthDay(request.getGrowth_day());
         if (request.getGrowth_total_days() != null) tray.setGrowthTotalDays(request.getGrowth_total_days());
         if (request.getMushroom_variety() != null) tray.setMushroomVariety(request.getMushroom_variety().trim());
@@ -160,9 +164,12 @@ public class TrayService {
 
     @Transactional
     public TrayResponse updateStage(Integer id, UpdateStageRequest request, Integer userId) {
-        Tray tray = trayRepository.findById(id)
+        Tray tray = trayRepository.lockForAssignment(List.of(id)).stream().findFirst()
                 .orElseThrow(() -> AppException.notFound("Khay trồng không tồn tại"));
 
+        if (tray.isGrowthClosed()) {
+            throw AppException.conflict("Khay đã hoàn tất chu kỳ hoặc không còn được theo dõi sinh trưởng");
+        }
         GrowthStage currentStage = tray.getGrowthStage() != null ? tray.getGrowthStage() : GrowthStage.PREPARATION;
         GrowthStage newStage = request.getStage();
 
@@ -179,6 +186,7 @@ public class TrayService {
         User user = userId != null ? userRepository.findById(userId).orElse(null) : null;
 
         GrowthLog log = GrowthLog.builder()
+                .rentalId(rentalRepository.findActiveIdForTray(id).orElse(null))
                 .tray(updated)
                 .stage(newStage)
                 .notes(request.getNotes() != null ? request.getNotes().trim() : null)
