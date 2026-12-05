@@ -1,0 +1,13 @@
+# Replace SENSOR_ID/FAN_ID with registered IDs. One username per board.
+user mushroom-backend
+topic read mushroom/telemetry/+
+topic read mushroom/devices/+/state
+topic read mushroom/devices/+/ack
+topic write mushroom/devices/+/commands
+
+user esp32-room-a
+topic write mushroom/telemetry/SENSOR_ID
+topic write mushroom/devices/SENSOR_ID/state
+topic write mushroom/devices/FAN_ID/state
+topic write mushroom/devices/FAN_ID/ack
+topic read mushroom/devices/FAN_ID/commands

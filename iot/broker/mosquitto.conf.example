@@ -1,0 +1,9 @@
+listener 8883
+protocol mqtt
+allow_anonymous false
+password_file /mosquitto/config/private/passwords
+acl_file /mosquitto/config/private/acl
+certfile /mosquitto/config/private/server.crt
+keyfile /mosquitto/config/private/server.key
+tls_version tlsv1.2
+connection_messages true
