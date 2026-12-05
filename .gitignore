@@ -30,3 +30,12 @@ backend-java/target/
 
 # Untracked local directory
 Java-2026/
+
+# IoT local credentials, toolchains and runtime data
+iot/esp32/mushroom_sensor/config.h
+iot/.tools/
+iot/.arduino/
+iot/broker/private/
+iot/simulator/node_modules/
+
+iot/tests/last-run.json
