@@ -123,7 +123,7 @@ class SensorPanel extends StatelessWidget {
                 Icon(metric.$4, color: metric.$5),
                 const SizedBox(height: 8),
                 Text(
-                  '${data[metric.$1]?['value'] ?? '—'} ${metric.$3}',
+                  '${data[metric.$1]?['value'] ?? '—'} ${data[metric.$1]?['unit'] ?? metric.$3}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(metric.$2),
