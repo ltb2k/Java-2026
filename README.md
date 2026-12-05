@@ -67,12 +67,10 @@ Java-2026/
 ├── database/                 Schema, seed và migration có phạm vi riêng
 ├── iot/                      Firmware ESP32, mẫu broker TLS/ACL, test tích hợp
 ├── docs/                     SRS, kiến trúc và hướng dẫn kiểm thử
-├── reports/                  Báo cáo kiểm thử/kết nối đã lưu
-├── java-rebuild/              Bản Express + React cũ để tham khảo
-└── web-admin/                Giao diện cũ gọi API khác bản Java
+└── reports/                  Báo cáo kiểm thử/kết nối đã lưu
 ```
 
-`java-rebuild/` và `web-admin/` không tham gia stack chính. `java-rebuild/database/` có schema số nhưng thiếu các cấu trúc của Java hiện tại; không dùng thay `database/` ở gốc. Xem [kiến trúc và dữ liệu](docs/architecture/README.md) để biết các bảng và luồng tích hợp.
+Stack Docker sử dụng `backend-java/`, `frontend-web/` và SQL tại `database/` ở gốc. Mobile và ESP32 kết nối trực tiếp tới API/broker của stack này. Xem [kiến trúc và dữ liệu](docs/architecture/README.md) để biết các bảng và luồng tích hợp.
 
 <a id="chay-docker"></a>
 ## Chạy nhanh bằng Docker
@@ -197,7 +195,7 @@ Firmware đưa đầu ra OFF khi mất MQTT hoặc nhiệt độ hợp lệ quá
 - Volume PostgreSQL của stack chính là **`backend-java_pgdata`**. `database/schema.sql` và `database/seed.sql` chỉ tự chạy khi volume trống. Đổi script hoặc biến mật khẩu không cập nhật database đã khởi tạo.
 - Seed gồm 1 phòng, 2 khay, 2 gói thuê 30/60 ngày, 4 thiết bị OFFLINE và ngưỡng nhiệt độ/độ ẩm. User demo do Java tạo; không có dữ liệu cảm biến thật, hợp đồng hay ngưỡng LIGHT được tạo sẵn.
 - Hibernate hiện dùng `ddl-auto: update`. Repository chưa có Flyway/Liquibase tự áp dụng các file trong `database/migrations/`.
-- Database từ bản cũ phải đối chiếu schema và sao lưu trước. Bản Express trong `java-rebuild/` dùng ID số nhưng schema giản lược; nếu gặp database legacy UUID thì cũng không có migration tự động sang ID số của Java.
+- Database từ bản cũ phải đối chiếu với `database/schema.sql` và sao lưu trước. Repository không có migration tự động chuyển toàn bộ schema cũ hoặc ID UUID sang schema ID số của Java hiện tại.
 - Không dùng `docker compose down -v` trên stack cần giữ dữ liệu: tùy chọn `-v` xóa volume.
 
 | Migration | Phạm vi áp dụng |
@@ -271,4 +269,3 @@ Các báo cáo là kết quả tại thời điểm ghi, không thay thế việ
 - [Kiến trúc, dữ liệu và phân quyền](docs/architecture/README.md)
 - [Lệnh kiểm thử và kịch bản kiểm tra](docs/testing/README.md)
 - [SRS](docs/SRS.md): đặc tả yêu cầu/thiết kế; đối chiếu trạng thái triển khai thực tế ở README này
-- [Bản Express cũ](java-rebuild/README.md), [Web Admin cũ](web-admin/README.md): chỉ để tham khảo

@@ -66,7 +66,3 @@ Nhân viên cập nhật giai đoạn theo chiều tiến, ghi kế hoạch/sả
 5. Sự kiện sau transaction commit phát `refresh` qua WebSocket. Client lấy ticket một lần hạn 30 giây bằng JWT, kết nối `/ws/iot`, rồi gọi lại REST. Customer chỉ nhận sự kiện phòng có thuê ACTIVE; Web polling thêm mỗi 5 giây. Mobile hiện tải theo màn hình/làm mới.
 
 Thermostat chạy trên ESP32 với hai ngưỡng bật/tắt và cấu hình lưu NVS. Lệnh thủ công ưu tiên 5 phút. Firmware kiểm tra đồng hồ, hạn lệnh và sequence chống phát lại; mất MQTT/nhiệt độ mới thì đưa đầu ra OFF. Xem [IoT README](../../iot/README.md) để biết schema bản tin và giới hạn phần cứng.
-
-## Phần lưu tham khảo
-
-`java-rebuild/` là Express + React cũ; `web-admin/` là giao diện cũ gọi API khác hợp đồng Java. Hai phần này không tham gia Compose gốc. Không gộp các route camera, thời tiết, giao dịch hay CSV của giao diện cũ vào danh sách tính năng đã hoàn thành của hệ thống hiện tại.
