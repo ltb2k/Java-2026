@@ -1,0 +1,48 @@
+{
+  "updated_at": "2026-12-04T22:46:02+07:00",
+  "room_id": 7,
+  "devices": {
+    "temperature_and_humidity": 18,
+    "light": 19,
+    "fan": 20
+  },
+  "broker": "192.168.1.6:1883",
+  "serial_port": "COM5",
+  "chip": "ESP32-D0WD-V3 rev3.1",
+  "wifi_configured": true,
+  "private_credentials_recorded": false,
+  "firmware_uploaded": true,
+  "real_measurements_verified": true,
+  "observations": [
+    "Successful full flash, hash verified; ESP32 connected to MQTT broker.",
+    "22:42:26 UTC+7: real MQTT/database HUMIDITY 40.4%, LIGHT 33.3%.",
+    "22:43:27 UTC+7: Web DEMO room 7 live updates; HUMIDITY 40.9%, LIGHT 87.9%.",
+    "22:45:56 UTC+7: database HUMIDITY 39.8%, LIGHT 87.8%; 8 samples each.",
+    "22:46:02 UTC+7: device 18 ERROR because DHT NaN; 19 and 20 ONLINE; fan reports OFF. Physical fan movement not verified."
+  ],
+  "next_required_step": "Diagnose DHT22 NaN, then verify physical manual/AUTO fan operation. Real HUMIDITY and LIGHT already reached database and Web.",
+  "flash_verified": true,
+  "serial_measurements_observed": {
+    "humidity_percent": "39.9–44.7",
+    "light_relative_percent": "38.8–87.7",
+    "temperature": "DHT22 NaN"
+  },
+  "wifi_diagnostic": {
+    "configured_network_visible": true,
+    "channels_observed": [
+      157,
+      1
+    ],
+    "board_requires_ghz": 2.4,
+    "resolution": "Private password corrected with user authorization, firmware rebuilt and flashed. Same SSID available on both bands; initial 5 GHz-only diagnosis corrected."
+  },
+  "verified_metrics": [
+    "HUMIDITY",
+    "LIGHT"
+  ],
+  "fan_physical_operation_verified": false,
+  "resolved_flash_history": [
+    "COM busy; wrong boot mode; intermittent serial flash failure; reset loops before successful complete power cycle and full upload. Electrical root cause not isolated."
+  ],
+  "esp32_ip_at_verification": "192.168.1.15"
+}

@@ -1,0 +1,58 @@
+{
+  "date_local": "2026-12-04",
+  "timezone": "Asia/Saigon",
+  "branch": "iot",
+  "hardware_verified": false,
+  "firmware": {
+    "board": "esp32:esp32:esp32",
+    "compile": "PASS",
+    "flash_bytes": 969198,
+    "flash_limit": 1310720,
+    "ram_bytes": 49196,
+    "note": "LiquidCrystal I2C AVR architecture metadata warning; compile succeeds, physical LCD unverified."
+  },
+  "java": {
+    "command": "mvn -o -f backend-java/pom.xml clean test",
+    "tests": 36,
+    "failures": 0,
+    "errors": 0
+  },
+  "web": {
+    "build": "PASS",
+    "lint": "PASS",
+    "ui": "Observed login, per-room temperature/substrate humidity/relative light, fan thresholds, heartbeat/offline on isolated stack"
+  },
+  "mobile": {
+    "analyze": "No issues found",
+    "tests": 14
+  },
+  "integration": {
+    "at": "2026-12-04T14:40:10.754Z",
+    "checks": [
+      "MQTT heartbeat makes registered device online",
+      "WebSocket ticket can only be redeemed once",
+      "three metrics reach PostgreSQL and REST with correct source/units",
+      "committed MQTT measurement produces authenticated WebSocket refresh",
+      "QoS replay is deduplicated in PostgreSQL",
+      "spoofed telemetry topic is rejected",
+      "correct fan ACK confirms GPIO state",
+      "thermostat configuration roundtrip",
+      "FAILED yields 502 and persists command history",
+      "ACK from wrong device cannot complete command; timeout yields 504",
+      "FAILED/TIMEOUT survive transaction and history contains no user secrets",
+      "Customer cannot control devices or read an unleased room",
+      "Customer WebSocket receives no refresh from an unleased room"
+    ],
+    "room_id": 2,
+    "sensor_id": 5,
+    "fan_id": 6,
+    "measurements": "Synthetic MQTT test client; real Mosquitto, Java, PostgreSQL and WebSocket"
+  },
+  "review": "PASS after fixing command replay order and heartbeat/offline race",
+  "outstanding": [
+    "Fill private Wi-Fi/broker/registered device IDs",
+    "Apply Java DB migration before upgrading existing stack",
+    "Upload to actual ESP32; diagnose T:Err; calibrate probe and LDR; verify fan/LCD/power",
+    "TLS/ACL deployment and physical/failure tests on hardware are not yet verified"
+  ]
+}

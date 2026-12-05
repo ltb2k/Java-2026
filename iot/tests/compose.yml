@@ -1,0 +1,47 @@
+name: mushroom-iot-check
+# Isolated disposable integration stack. Never reuses the main database or broker.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mushroom_iot
+      POSTGRES_USER: mushroom
+      POSTGRES_PASSWORD: iot-test-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ../../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../../database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U mushroom -d mushroom_iot]
+      interval: 2s
+      retries: 30
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    ports:
+      - 127.0.0.1:11883:1883
+    entrypoint: [/bin/sh, -c]
+    command:
+      - "printf 'listener 1883\nallow_anonymous true\n' > /tmp/mosquitto.conf; exec mosquitto -c /tmp/mosquitto.conf"
+  backend:
+    build: ../../backend-java
+    ports:
+      - 127.0.0.1:15001:5001
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mushroom_iot
+      SPRING_DATASOURCE_USERNAME: mushroom
+      SPRING_DATASOURCE_PASSWORD: iot-test-only
+      MQTT_BROKER_URL: tcp://mosquitto:1883
+      CORS_ORIGIN: http://localhost:13000,http://127.0.0.1:13000
+      DEMO_ACCOUNTS_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+  frontend:
+    build: ../../frontend-web
+    ports:
+      - 127.0.0.1:13000:80
+    depends_on:
+      - backend

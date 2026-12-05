@@ -1,0 +1,7 @@
+{
+  "name": "mushroom-iot-check",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node integration.mjs" },
+  "dependencies": { "mqtt": "5.14.1" }
+}
