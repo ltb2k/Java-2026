@@ -1,3 +1,4 @@
+import FanAutomation from '../../components/iot/FanAutomation';
 import { useMemo, useState } from 'react';
 import api from '../../services/api';
 
@@ -21,7 +22,7 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
     name: '',
     device_type: 'FAN',
     room_id: rooms[0]?.id ?? '',
-    status: 'ONLINE',
+    status: 'OFFLINE',
     is_on: false,
   });
 
@@ -52,14 +53,15 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
   }, [devices, searchTerm, selectedRoom, selectedStatus]);
 
   const handleTogglePower = async (dev) => {
-    if (dev.status === 'OFFLINE') return;
+    if (dev.status !== 'ONLINE' || dev.device_type !== 'FAN') return;
+    if (!window.confirm(`Gửi lệnh ${dev.is_on ? 'tắt' : 'bật'} quạt ${dev.name}? Ưu tiên thủ công tối đa 5 phút.`)) return;
     setBusyId(`cmd-${dev.id}`);
     setErrorMsg('');
     setSuccessMsg('');
     try {
       const action = dev.is_on ? 'TURN_OFF' : 'TURN_ON';
       await api.devices.sendCommand(dev.id, action, { source: 'web-devices' });
-      setSuccessMsg(`Đã gửi lệnh ${action} đến thiết bị "${dev.name}".`);
+      setSuccessMsg(`ESP32 đã xác nhận lệnh ${action} cho thiết bị "${dev.name}".`);
       if (onRefresh) await onRefresh();
     } catch (err) {
       setErrorMsg(err.message);
@@ -78,8 +80,6 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
         name: formData.name.trim(),
         device_type: formData.device_type.trim(),
         room_id: formData.room_id ? Number(formData.room_id) : null,
-        status: formData.status,
-        is_on: Boolean(formData.is_on),
       };
       if (editingDevice) {
         await api.devices.update(editingDevice.id, payload);
@@ -195,7 +195,7 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
                 name: '',
                 device_type: 'FAN',
                 room_id: rooms[0]?.id ?? '',
-                status: 'ONLINE',
+                status: 'OFFLINE',
                 is_on: false,
               });
               setIsModalOpen(true);
@@ -233,11 +233,14 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
                       <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_BADGE[dev.status] || 'bg-gray-100'}`}>
                         {dev.status}
                       </span>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {dev.last_seen_at ? `Heartbeat: ${new Date(dev.last_seen_at).toLocaleTimeString('vi-VN')}` : 'Chưa có heartbeat'}
+                      </p>
                     </td>
                     <td className="px-4 py-3">
                       <button
                         type="button"
-                        disabled={dev.status === 'OFFLINE' || busyId === `cmd-${dev.id}`}
+                        disabled={dev.status !== 'ONLINE' || dev.device_type !== 'FAN' || busyId === `cmd-${dev.id}`}
                         onClick={() => handleTogglePower(dev)}
                         className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 ${
                           dev.is_on
@@ -290,6 +293,13 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
         )}
       </div>
 
+      <section className="space-y-3">
+        <h3 className="font-semibold text-gray-800">Quạt tự động theo nhiệt độ</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {devices.filter(d => d.device_type === 'FAN').map(d => <FanAutomation key={d.id} device={d} onRefresh={onRefresh} />)}
+        </div>
+      </section>
+
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
           <form
@@ -336,30 +346,7 @@ export default function Devices({ rooms = [], devices = [], onRefresh }) {
                 </select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Trạng thái</label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white"
-                >
-                  <option value="ONLINE">ONLINE</option>
-                  <option value="OFFLINE">OFFLINE</option>
-                  <option value="ERROR">ERROR</option>
-                </select>
-              </div>
-              <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_on}
-                    onChange={(e) => setFormData({ ...formData, is_on: e.target.checked })}
-                  />
-                  Đang bật (ON)
-                </label>
-              </div>
-            </div>
+            <p className="text-xs text-gray-500">Trạng thái kết nối và bật/tắt được lấy từ ESP32. Tạo thiết bị loại SENSOR để nhận số đo hoặc FAN để điều khiển quạt.</p>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"

@@ -1,3 +1,4 @@
+import useIotStream from './hooks/useIotStream';
 import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from './layouts/AdminLayout';
 import Dashboard from './pages/dashboard/Dashboard';
@@ -137,6 +138,8 @@ export default function App() {
       fetchWorkspaceData();
     }
   }, [currentUser, fetchWorkspaceData]);
+
+  useIotStream(fetchWorkspaceData, Boolean(currentUser && currentUser.role !== 'CUSTOMER'));
 
   if (bootstrapping) {
     return (

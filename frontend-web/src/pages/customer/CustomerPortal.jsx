@@ -1,3 +1,5 @@
+import useIotStream from '../../hooks/useIotStream';
+import EnvironmentReadings from '../../components/iot/EnvironmentReadings';
 import { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 
@@ -56,6 +58,8 @@ export default function CustomerPortal({ currentUser, onLogout }) {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useIotStream(fetchData);
 
   const handleSubmitRental = async (e) => {
     e.preventDefault();
@@ -160,26 +164,7 @@ export default function CustomerPortal({ currentUser, onLogout }) {
         <p className="text-sm text-gray-500">
           {environmentRoom ? `Môi trường: ${environmentRoom}` : 'Chưa có phòng với khay đang thuê.'}
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-            <p className="text-xs text-gray-500">Nhiệt độ phòng</p>
-            <p className="text-2xl font-bold text-orange-600 mt-1">
-              {env?.temperature?.value != null ? `${env.temperature.value} °C` : '—'}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-            <p className="text-xs text-gray-500">Độ ẩm</p>
-            <p className="text-2xl font-bold text-sky-600 mt-1">
-              {env?.humidity?.value != null ? `${env.humidity.value} %` : '—'}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-            <p className="text-xs text-gray-500">Ánh sáng</p>
-            <p className="text-2xl font-bold text-purple-600 mt-1">
-              {env?.light?.value != null ? `${env.light.value} lux` : '—'}
-            </p>
-          </div>
-        </div>
+        <EnvironmentReadings environment={env} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Đăng ký thuê gói mới */}

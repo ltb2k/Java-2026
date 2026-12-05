@@ -9,6 +9,14 @@ const resolveApiBase = () => {
 
 const API_BASE = resolveApiBase();
 
+export async function openIotStream() {
+  const { ticket } = await request('POST', '/iot/stream-ticket');
+  const url = new URL(API_BASE.replace(/\/api$/, '') + '/ws/iot', window.location.origin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.searchParams.set('ticket', ticket);
+  return new WebSocket(url);
+}
+
 const TOKEN_KEY = 'mushroom_token';
 const REFRESH_TOKEN_KEY = 'mushroom_refresh_token';
 const USER_KEY = 'mushroom_user';

@@ -15,7 +15,7 @@ export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) 
 
   const forms = Object.fromEntries(thresholds.map((threshold) => [
     threshold.metric,
-    (draft.source === thresholds && draft.forms[threshold.metric]) || {
+    draft.forms[threshold.metric] || {
       lower_bound: threshold.lower_bound ?? '',
       upper_bound: threshold.upper_bound ?? '',
       unit: threshold.unit || METRIC_LABELS[threshold.metric]?.unit || '',
@@ -89,6 +89,13 @@ export default function Thresholds({ thresholds = [], alerts = [], onRefresh }) 
                     <h4 className="font-semibold text-sm text-gray-800">{meta.label}</h4>
                     <span className="text-xs text-gray-500">{form.unit || meta.unit}</span>
                   </div>
+                  {t.metric === 'LIGHT' && <label className="block text-xs text-gray-600">Đơn vị cảm biến
+                    <select value={form.unit} onChange={e => changeBound(t.metric, 'unit', e.target.value)} className="block border rounded p-1 mt-1">
+                      <option value="%">% — sáng tương đối (LDR demo)</option>
+                      <option value="lux">lux — cảm biến đã hiệu chuẩn</option>
+                      <option value="adc">ADC — giá trị thô</option>
+                    </select>
+                  </label>}
                   <div>
                     <label className="block text-xs text-gray-600 mb-1">Ngưỡng dưới</label>
                     <input

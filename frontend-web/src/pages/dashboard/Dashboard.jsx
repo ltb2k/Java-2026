@@ -1,3 +1,5 @@
+import useIotStream from '../../hooks/useIotStream';
+import EnvironmentReadings from '../../components/iot/EnvironmentReadings';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
 
@@ -31,20 +33,23 @@ export default function Dashboard({
   const [actionMsg, setActionMsg] = useState('');
   const [busyId, setBusyId] = useState(null);
 
+  const roomId = selectedRoomId || rooms[0]?.id;
+
   const fetchDashboard = useCallback(() => Promise.all([
     api.dashboard.summary(),
     api.sensors.history({
-      room_id: selectedRoomId || undefined,
+      room_id: roomId,
       limit: 30,
     }),
+    roomId ? api.sensors.latest(roomId) : Promise.resolve(null),
   ])
-    .then(([sumRes, histRes]) => {
-      setSummary(sumRes);
+    .then(([sumRes, histRes, envRes]) => {
+      setSummary({ ...sumRes, environment: envRes });
       setHistory(Array.isArray(histRes) ? histRes : []);
       setErrorMsg('');
     })
     .catch((err) => setErrorMsg(err.message || 'Không thể tải dữ liệu Dashboard.'))
-    .finally(() => setLoading(false)), [selectedRoomId]);
+    .finally(() => setLoading(false)), [roomId]);
 
   const loadDashboard = useCallback(() => {
     setLoading(true);
@@ -56,15 +61,18 @@ export default function Dashboard({
     fetchDashboard();
   }, [fetchDashboard]);
 
+  const liveConnected = useIotStream(fetchDashboard);
+
   const handleToggleDevice = async (device) => {
-    if (device.status === 'OFFLINE') return;
+    if (device.status !== 'ONLINE' || device.device_type !== 'FAN') return;
+    if (!window.confirm(`Gửi lệnh ${device.is_on ? 'tắt' : 'bật'} quạt ${device.name}? Lệnh thủ công được ưu tiên 5 phút.`)) return;
     setBusyId(`dev-${device.id}`);
     setErrorMsg('');
     setActionMsg('');
     try {
       const action = device.is_on ? 'TURN_OFF' : 'TURN_ON';
       await api.devices.sendCommand(device.id, action, { source: 'web-dashboard' });
-      setActionMsg(`Đã gửi lệnh ${action} đến thiết bị "${device.name}".`);
+      setActionMsg(`ESP32 đã xác nhận lệnh ${action} cho thiết bị "${device.name}".`);
       if (onRefresh) await onRefresh();
       await loadDashboard();
     } catch (err) {
@@ -175,7 +183,7 @@ export default function Dashboard({
             </p>
           </div>
           <select
-            value={selectedRoomId}
+            value={selectedRoomId || String(rooms[0]?.id || '')}
             onChange={(e) => {
               setSelectedRoomId(e.target.value);
               setLoading(true);
@@ -183,7 +191,7 @@ export default function Dashboard({
             }}
             className="text-xs border border-gray-300 rounded-lg px-3 py-1.5 bg-white"
           >
-            <option value="">Tất cả phòng (Lịch sử)</option>
+            {rooms.length === 0 && <option value="">Chưa có phòng</option>}
             {rooms.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -192,26 +200,8 @@ export default function Dashboard({
           </select>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-          <div className="rounded-lg bg-orange-50 border border-orange-100 p-4">
-            <p className="text-xs text-orange-700 font-medium">Nhiệt độ</p>
-            <p className="text-2xl font-bold text-orange-600 mt-1">
-              {env?.temperature?.value != null ? `${env.temperature.value} ${env.temperature.unit || '°C'}` : '—'}
-            </p>
-          </div>
-          <div className="rounded-lg bg-sky-50 border border-sky-100 p-4">
-            <p className="text-xs text-sky-700 font-medium">Độ ẩm</p>
-            <p className="text-2xl font-bold text-sky-600 mt-1">
-              {env?.humidity?.value != null ? `${env.humidity.value} ${env.humidity.unit || '%'}` : '—'}
-            </p>
-          </div>
-          <div className="rounded-lg bg-purple-50 border border-purple-100 p-4">
-            <p className="text-xs text-purple-700 font-medium">Ánh sáng</p>
-            <p className="text-2xl font-bold text-purple-600 mt-1">
-              {env?.light?.value != null ? `${env.light.value} ${env.light.unit || 'lux'}` : '—'}
-            </p>
-          </div>
-        </div>
+        <p className="text-xs text-gray-500 mb-3">{liveConnected ? 'Đang nhận cập nhật trực tiếp' : 'Đang kết nối lại; tự làm mới mỗi 5 giây'}</p>
+        <EnvironmentReadings environment={env} />
 
         {/* Biểu đồ lịch sử nhiệt độ & độ ẩm */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -290,7 +280,7 @@ export default function Dashboard({
                   </div>
                   <button
                     type="button"
-                    disabled={dev.status === 'OFFLINE' || busyId === `dev-${dev.id}`}
+                    disabled={dev.status !== 'ONLINE' || dev.device_type !== 'FAN' || busyId === `dev-${dev.id}`}
                     onClick={() => handleToggleDevice(dev)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-50 ${
                       dev.is_on
