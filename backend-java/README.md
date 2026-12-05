@@ -1,86 +1,112 @@
 # Backend Java — Mushroom IoT
 
-Java 21, Maven 3.9+, Spring Boot 3.3.5; Spring Web/Security/Data JPA/Validation, PostgreSQL, JJWT 0.12.6, Paho MQTT 1.2.5 và Springdoc 2.6.0. Các phiên bản lấy từ [pom.xml](pom.xml).
+Backend chính của dự án, cung cấp REST API, phân quyền và nghiệp vụ trang trại/thuê khay; nhận số đo, heartbeat và ACK qua MQTT; phát tín hiệu cập nhật WebSocket cho Web.
+
+Java 21, Spring Boot 3.3.5, Maven, Spring Web/Security/Data JPA/Validation/WebSocket, PostgreSQL, BCrypt, JJWT 0.12.6, Paho MQTT 1.2.5, Springdoc 2.6.0. Phiên bản dependency nằm trong [pom.xml](pom.xml).
 
 ## Cấu trúc
 
-`src/main/java/vn/edu/mushroom/` gồm `config`, `controller`, `dto/request`, `dto/response`, `entity`, `repository`, `service`, `exception`. Cấu hình chính ở `src/main/resources/application.yml`; cấu hình H2 của test ở `src/test/resources/application-test.yml`.
+Mã Java nằm trong `src/main/java/vn/edu/mushroom/`:
 
-Entity Java dùng ID Integer/Long. Schema khởi tạo tương ứng ở [database/schema.sql](../database/schema.sql); schema của các bản Node.js cũ không đầy đủ cho entity Java.
+| Thư mục | Trách nhiệm |
+|---|---|
+| `controller/` | Endpoint HTTP, validation và quyền thao tác |
+| `service/` | Nghiệp vụ thuê, khay, môi trường, cảnh báo, thu hoạch, MQTT và thiết bị |
+| `repository/`, `entity/` | Truy vấn JPA, khóa bản ghi và ánh xạ dữ liệu |
+| `dto/request/`, `dto/response/` | Payload nhận/trả; dữ liệu người dùng/lệnh trả qua DTO |
+| `config/` | Security/JWT/CORS, tài khoản demo, Swagger và WebSocket |
+| `iot/` | Sự kiện IoT và ticket/kết nối WebSocket |
+| `exception/` | Xử lý lỗi HTTP |
 
-## Chạy cùng Docker
+Cấu hình chạy: [application.yml](src/main/resources/application.yml). Test: `src/test/java/`, [application-test.yml](src/test/resources/application-test.yml). Schema/seed chính ở [database/](../database/), dùng ID số Integer/Long.
 
-Từ thư mục gốc repo:
+## Chạy bằng Docker
+
+Làm theo [README tổng — Docker](../README.md#chay-docker) để chuẩn bị `.env`, database và khởi động đủ stack.
+
+File Compose trong thư mục này chỉ chạy PostgreSQL, Mosquitto và backend:
 
 ```powershell
-docker compose up -d --build
-```
-
-Chỉ chạy PostgreSQL, MQTT và backend bằng file Compose trong thư mục này:
-
-```powershell
-# Đang ở backend-java/, đã chuẩn bị ../.env
+# Từ backend-java/, đã chuẩn bị ../.env
+docker compose --env-file ../.env config --quiet
 docker compose --env-file ../.env up -d --build
 ```
 
-Hai stack dùng chung container/network/volume nên không chạy đồng thời. Xem [hướng dẫn Docker](../HUONG_DAN_CHAY.md).
+Service ở file phụ tên `backend-java`, còn ở file gốc tên `backend`. Hai cấu hình dùng chung tên container, network và volume; dừng stack trước khi chuyển, không chạy đồng thời. File phụ cố định broker nội bộ và không truyền bộ biến MQTT ngoài như file gốc; dùng Compose gốc nếu cần broker ngoài.
 
 ## Chạy Java trực tiếp
 
-Từ gốc repo, khởi động hạ tầng trước:
+Cần JDK 21, Maven 3.9+ và database có schema/seed Java. Từ gốc repository, khởi động hạ tầng rồi chạy Java trong terminal này:
 
 ```powershell
+# Không để container backend khác chiếm cổng 5001
 docker compose up -d postgres mosquitto
 cd backend-java
-$env:PORT = "5001"
-$env:DATABASE_URL = "jdbc:postgresql://localhost:5433/mushroom_iot"
-$env:DATABASE_USER = "mushroom"
-$env:DATABASE_PASSWORD = "<mật khẩu PostgreSQL hiện tại>"
-$env:MQTT_BROKER_URL = "tcp://localhost:1883"
+$env:PORT = '5001'
+$env:DATABASE_URL = 'jdbc:postgresql://localhost:5433/mushroom_iot'
+$env:DATABASE_USER = 'mushroom'
+$env:DATABASE_PASSWORD = '<mật khẩu PostgreSQL hiện tại>'
+$env:MQTT_BROKER_URL = 'tcp://localhost:1883'
 mvn spring-boot:run
 ```
 
-Hoặc `mvn package`, rồi `java -jar target/backend-java-2.0.0.jar`. Đảm bảo `JAVA_HOME` trỏ đến JDK 21.
+Hoặc đóng gói và chạy JAR:
 
-`.env.example` liệt kê cấu hình tham khảo; Spring Boot/Maven/JAR **không tự nạp file .env**. Cần export biến trong terminal hoặc cấu hình IDE. `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` ưu tiên hơn `DATABASE_URL/USER/PASSWORD`. Nếu bỏ trống `MQTT_BROKER_URL`, backend vẫn chạy nhưng MQTT tắt.
+```powershell
+mvn package
+java -jar target/backend-java-2.0.0.jar
+```
 
-Các biến khác: `JWT_SECRET`, `CORS_ORIGIN`, `DEMO_ACCOUNTS_ENABLED`. Tài khoản demo và quy tắc khởi tạo ở [README gốc](../README.md#tài-khoản-demo-cục-bộ). Cấu hình chạy cục bộ lấy từ các biến môi trường trong terminal hoặc Compose.
+Spring Boot/Maven/JAR **không tự nạp `.env`**. [.env.example](.env.example) chỉ là mẫu; export biến trong terminal hoặc đặt trong cấu hình IDE. `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` ưu tiên hơn `DATABASE_URL/USER/PASSWORD`. MQTT tắt nếu `MQTT_BROKER_URL` rỗng khi chạy Java trực tiếp.
+
+Các biến khác gồm `JWT_SECRET`, `CORS_ORIGIN`, `DEMO_ACCOUNTS_ENABLED`, `MQTT_USERNAME`, `MQTT_PASSWORD`. JWT access mặc định 8 giờ; có refresh token trong response nhưng chưa có endpoint refresh. Tài khoản demo xem [README tổng](../README.md#tài-khoản-demo-cục-bộ).
 
 ## API và phân quyền
 
-API nghiệp vụ dùng prefix `/api`, JWT qua `Authorization: Bearer <token>`. Access token có hạn 8 giờ. Backend trả refresh token nhưng chưa có endpoint refresh; cần đăng nhập lại khi phiên hết hạn.
+API nghiệp vụ dùng prefix `/api`, header `Authorization: Bearer <token>`. [Swagger UI](http://localhost:5001/swagger-ui/index.html) và [OpenAPI JSON](http://localhost:5001/v3/api-docs) mô tả payload/query/response cụ thể khi backend chạy.
 
-| Module | API/Quyền |
+| Nhóm | Endpoint chính | Quyền |
+|---|---|---|
+| Health/docs | `GET /`, `GET /health`, `/api/docs`, `/swagger-ui/index.html`, `/v3/api-docs` | Công khai; `/api/docs` chuyển tới Swagger |
+| Auth | `POST /api/auth/register`, `/login`, `/verify-email`; `GET/PUT /api/auth/me`; `PUT /api/auth/change-password` | Ba POST đầu công khai; hồ sơ/đổi mật khẩu cần JWT; đăng ký luôn CUSTOMER |
+| Người dùng | `/api/users`, `PUT /api/users/{id}/reset-password` | ADMIN |
+| Gói thuê | `/api/packages` | GET công khai; ghi/xóa ADMIN |
+| Dashboard/phòng | `/api/dashboard/summary`, `/api/rooms` | ADMIN/OPERATOR |
+| Khay/nhật ký | `/api/trays`, `PUT /api/trays/{id}/stage`, `GET /api/trays/{id}/growth-logs` | Nhân viên ghi; Customer đọc khay đang thuê và nhật ký chu kỳ hiện tại |
+| Thuê | `/api/rentals`, `/{id}/approve`, `/{id}/reject`, `/{id}/assign-trays`, `/link`, `/{id}/cancel` | Customer tạo/liên kết; nhân viên duyệt/từ chối/gán; đọc/hủy theo chủ sở hữu và trạng thái |
+| Kết thúc chu kỳ | `POST /api/rentals/{id}/trays/{trayId}/result`, `POST .../clean` | ADMIN/OPERATOR |
+| Báo cáo | `GET /api/rentals/{id}/report` | CUSTOMER chủ hợp đồng COMPLETED; TXT UTF-8 |
+| Thiết bị | `/api/devices`, `POST /api/devices/{id}/command`, `GET /api/devices/{id}/commands` | ADMIN/OPERATOR; điều khiển chỉ FAN |
+| Cảm biến | `POST /api/sensors`, `GET /api/sensors/latest`, `GET /api/sensors/history` | Nhân viên ingest; Customer đọc cần `room_id` có khay thuê ACTIVE |
+| Cảnh báo/ngưỡng | `/api/alerts`, `PUT /{id}/read`, `PUT /{id}/resolve`, `GET /thresholds`, `PUT /thresholds/{metric}` | Customer đọc theo phòng được phép; thao tác và cấu hình ngưỡng dành nhân viên |
+| Thu hoạch | `/api/harvests`, `PUT /api/harvests/{id}/record` | Nhân viên ghi; Customer đọc theo quyền khay |
+| IoT stream | `POST /api/iot/stream-ticket`, WebSocket `/ws/iot?ticket=...` | JWT để lấy ticket dùng một lần, hạn 30 giây; sự kiện theo quyền |
+
+Các đường dẫn rút gọn trong cùng ô dùng chung prefix của nhóm. Endpoint nhập cảm biến HTTP là `/api/sensors`; không có `/api/sensors/ingest` hay prefix `/api/v1` trong bản này. DTO có cả snake_case và camelCase tùy API; dùng Swagger làm tham chiếu payload, đặc biệt kết quả cuối kỳ dùng `quantityKg`/`quality`.
+
+## MQTT, cảnh báo và cập nhật Web
+
+| Chiều dữ liệu | Topic |
 |---|---|
-| Health/docs | `GET /`, `GET /health`, `/swagger-ui/index.html`, `/v3/api-docs` công khai; `/api/docs` chuyển hướng Swagger |
-| Auth | `POST /api/auth/register/login/verify-email` công khai; đăng ký luôn CUSTOMER; hồ sơ/đổi mật khẩu cần JWT |
-| Dashboard, phòng, thiết bị, ngưỡng | ADMIN/OPERATOR |
-| Khay | Customer chỉ khay đang thuê; ghi/sửa/xóa/chuyển giai đoạn: ADMIN/OPERATOR |
-| Sinh trưởng | `GET /api/trays/{id}/growth-logs`; Customer chỉ nhật ký chu kỳ thuê hiện tại |
-| Gói thuê | GET công khai; tạo/sửa/xóa: ADMIN |
-| Thuê | CUSTOMER tạo/liên kết; nhân viên duyệt/từ chối/gán; đọc/hủy theo quyền và trạng thái |
-| Kết thúc chu kỳ | Nhân viên: POST `/api/rentals/{id}/trays/{trayId}/result`, POST `.../clean` |
-| Báo cáo | CUSTOMER chủ hợp đồng: GET `/api/rentals/{id}/report`, text/plain UTF-8 khi đã hoàn tất |
-| Cảm biến | POST `/api/sensors`: nhân viên; GET `latest/history`: Customer cần `room_id` có khay đang thuê |
-| Cảnh báo | GET lọc theo quyền; đọc/xử lý và cấu hình ngưỡng: nhân viên |
-| Thu hoạch | Đọc theo quyền; lập kế hoạch/ghi sản lượng: nhân viên |
-| Người dùng | ADMIN |
+| SENSOR → backend | `mushroom/telemetry/{deviceId}` |
+| Thiết bị → backend | `mushroom/devices/{deviceId}/state` |
+| Backend → FAN | `mushroom/devices/{deviceId}/commands` |
+| FAN → backend | `mushroom/devices/{deviceId}/ack` |
 
-Chi tiết payload, query parameter và response xem Swagger; không dùng endpoint `/api/sensors/ingest` hoặc prefix `/api/v1`.
+Telemetry cần `device_id`, `message_id`, một chỉ số hoặc `readings` gồm 1–3 chỉ số TEMPERATURE/HUMIDITY/LIGHT. Topic phải khớp ID; thiết bị phải là SENSOR đã gán phòng. Backend suy phòng từ đăng ký, kiểm tra đơn vị/nguồn số đo và bỏ trùng theo ID bản tin. CO2 không được nhận trong luồng MQTT hiện tại.
 
-## MQTT
+Heartbeat cập nhật trạng thái; quá 60 giây thiếu heartbeat thì OFFLINE. Số đo quá 90 giây được đánh dấu cũ. Cảnh báo mở sau 2 mẫu ngoài dải và tự đóng sau 2 mẫu trong dải; thiếu ngưỡng hoặc lệch đơn vị không được đem so sánh như cấu hình hợp lệ. Ngưỡng cảnh báo theo chỉ số dùng chung toàn trại; thermostat là cấu hình riêng của FAN.
 
-- Nhận telemetry: `mushroom/telemetry/#`, chỉ số `TEMPERATURE`, `HUMIDITY`, `LIGHT`; CO2 hỗ trợ dữ liệu cũ.
-- Nhận một mẫu `{"room_id":1,"sensor_type":"LIGHT","value":250,"unit":"lux","message_id":"sample-1"}` hoặc danh sách `readings`.
-- `message_id` dùng để bỏ bản tin trùng ở tầng service.
-- Lệnh: `mushroom/devices/{deviceId}/commands`; ACK: `mushroom/devices/{deviceId}/ack`, cùng `command_id`. Chờ tối đa 10 giây.
-- Ngưỡng nằm trong `env_thresholds`; 2 mẫu liên tiếp ngoài ngưỡng mở cảnh báo; bình thường tự resolve. Seed không đặt sẵn ngưỡng LIGHT.
+Lệnh FAN hỗ trợ `TURN_ON`, `TURN_OFF`, `CONFIG`; PENDING được lưu trước publish, ACK chờ tối đa 10 giây. Trạng thái cuối ACKED/FAILED/TIMEOUT được lưu vào lịch sử; lỗi trả 409/502/504 tương ứng điều kiện. WebSocket chỉ phát tín hiệu `refresh` sau commit để Web gọi lại REST theo quyền. Hợp đồng trao đổi đầy đủ và firmware ở [IoT README](../iot/README.md).
 
-## Kiểm thử
+## Database và kiểm thử
+
+Đọc [Dữ liệu và nâng cấp](../README.md#du-lieu) trước khi dùng database đã có. Hibernate `ddl-auto: update` không tự chạy các file migration SQL.
 
 ```powershell
+# Từ backend-java/
 mvn clean test
 mvn package
 ```
 
-Test dùng profile `test`, H2 PostgreSQL mode và không kết nối MQTT. Có kiểm tra phân quyền khách hàng và đối chiếu SQL init với entity bằng Hibernate `validate`. H2 không thay thế kiểm thử PostgreSQL/MQTT thật; Dockerfile bỏ qua test khi đóng gói nên phải chạy test riêng trước build image.
+Test dùng H2 PostgreSQL mode và MQTT tắt; kiểm tra auth/khóa đăng nhập, phân quyền, thuê/hoàn tất/vệ sinh, cảnh báo, schema/seed và nghiệp vụ IoT. Dockerfile đóng gói bằng `-DskipTests`, vì vậy build image thành công không xác nhận test đã chạy. Kiểm thử broker và PostgreSQL thật dùng stack riêng theo [hướng dẫn kiểm thử](../docs/testing/README.md).

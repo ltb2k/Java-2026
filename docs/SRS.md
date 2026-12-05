@@ -10,9 +10,9 @@ Hệ thống giúp trang trại quản lý phòng, khay, thiết bị, điều k
 
 ### 2. Phạm vi
 
-**Phiên bản phải triển khai** gồm: tài khoản và phân quyền; phòng, khay, gói thuê; yêu cầu thuê, gán và liên kết khay; thu thập dữ liệu môi trường phòng qua ESP32; cấu hình ngưỡng và cảnh báo; điều khiển thiết bị thủ công có xác nhận; cập nhật tiến độ, lịch và kết quả thu hoạch. Đây là một chu trình sử dụng hoàn chỉnh từ lúc khách hàng đăng ký đến khi theo dõi kết quả thu hoạch.
+**Phiên bản phải triển khai** gồm: tài khoản và phân quyền; phòng, khay, gói thuê; yêu cầu thuê, gán và liên kết khay; thu thập dữ liệu môi trường phòng qua ESP32; cấu hình ngưỡng và cảnh báo; điều khiển quạt thủ công có xác nhận và tự động theo ngưỡng nhiệt độ; cập nhật tiến độ, lịch và kết quả thu hoạch. Đây là một chu trình sử dụng hoàn chỉnh từ lúc khách hàng đăng ký đến khi theo dõi kết quả thu hoạch.
 
-**Chức năng có thể phát triển sau khi hoàn tất phiên bản trên:** hồ sơ và khôi phục mật khẩu đầy đủ; lịch sử và thông báo; yêu cầu nhận/giao thu hoạch; camera trực tiếp; điều khiển tự động; báo cáo và xuất CSV. Các chức năng này không được tính là đã hoàn thành chỉ vì có màn hình hoặc dữ liệu mô phỏng.
+**Chức năng có thể phát triển sau khi hoàn tất phiên bản trên:** hồ sơ và khôi phục mật khẩu đầy đủ; lịch sử và thông báo; yêu cầu nhận/giao thu hoạch; camera trực tiếp; báo cáo và xuất CSV. Các chức năng này không được tính là đã hoàn thành chỉ vì có màn hình hoặc dữ liệu mô phỏng.
 
 **Ngoài phạm vi:** thanh toán/hoàn tiền thật, AI chẩn đoán, lưu video, thương mại điện tử và logistics đầy đủ. Giá gói thuê chỉ phục vụ mô phỏng nghiệp vụ, không tạo giao dịch tiền thật.
 
@@ -21,7 +21,7 @@ Hệ thống giúp trang trại quản lý phòng, khay, thiết bị, điều k
 - Backend Java/Spring Boot, PostgreSQL, REST API; Web ReactJS cho Administrator/Farm Operator; Mobile Flutter cho Customer; ESP32 gửi/nhận dữ liệu qua MQTT/TLS; WebSocket cập nhật giao diện.
 - Mỗi khay và thiết bị có mã định danh duy nhất. Thiết bị phải được đăng ký với một phòng và có credential riêng trước khi trao đổi MQTT.
 - Cảm biến đo **môi trường phòng trồng**, không đo riêng từng khay. Customer chỉ thấy dữ liệu phòng chứa khay có lease ACTIVE và liên kết hợp lệ của mình.
-- Ngưỡng nhiệt độ, độ ẩm, CO₂ dùng chung toàn trang trại, do Admin/Operator thiết lập; không hard-code giá trị mặc định. Nếu triển khai camera, hệ thống chỉ phát trực tiếp qua gateway, không ghi video.
+- Ngưỡng nhiệt độ, độ ẩm, ánh sáng dùng chung toàn trang trại, do Admin/Operator thiết lập; không hard-code giá trị mặc định. Nếu triển khai camera, hệ thống chỉ phát trực tiếp qua gateway, không ghi video.
 - Quy mô kiểm thử: 5 phòng, 50 khay, 50 thiết bị, 10 người dùng đồng thời. Chu kỳ gửi telemetry mặc định 30 giây.
 - Administrator kế thừa quyền nghiệp vụ của Operator; tài khoản Admin đầu tiên được khởi tạo qua quy trình được ủy quyền, không qua đăng ký công khai.
 
@@ -39,14 +39,14 @@ Các API bảo vệ phải kiểm tra vai trò **và quyền trên tài nguyên 
 
 ### 2. Các chức năng chính
 
-| Nhóm                 | Người sử dụng             | Yêu cầu cần triển khai                                                                                                                           | Kết quả kiểm tra được                                                                                                                       |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tài khoản            | Customer, Admin, Operator | Customer đăng ký, xác minh email và đăng nhập; Admin tạo, cập nhật, vô hiệu hóa tài khoản, gán vai trò và đặt lại mật khẩu.                      | Tài khoản chưa xác minh không thuê được; tài khoản bị vô hiệu hóa không đăng nhập được; mỗi vai trò chỉ thực hiện được quyền của mình.      |
-| Quản lý trang trại   | Admin, Operator, Customer | Quản lý phòng và khay; chỉ Admin quản lý gói thuê; Customer xem được gói đang hoạt động ngay cả khi chưa đăng nhập.                              | Mã khay không trùng; phòng/khay đang có quan hệ sử dụng không bị xóa cứng; gói ngừng hoạt động không thể chọn để thuê.                      |
-| Thuê khay            | Customer, Admin, Operator | Customer gửi yêu cầu 1–5 khay; Operator/Admin duyệt hoặc từ chối, gán khay và cấp mã liên kết; Customer dùng mã để kích hoạt quyền xem.          | Không gán trùng khay; mã chỉ dùng một lần trong 24 giờ; Customer chỉ xem khay thuộc hợp đồng đang hoạt động của mình.                       |
-| Giám sát môi trường  | Admin, Operator, Customer | Đăng ký thiết bị theo phòng; nhận và lưu nhiệt độ, độ ẩm, CO₂ từ ESP32; hiển thị số liệu và thời điểm đo; cấu hình ngưỡng và phát hiện cảnh báo. | Mẫu trùng không được lưu hai lần; dữ liệu cũ hoặc thiếu ngưỡng được hiển thị rõ; Customer chỉ thấy môi trường phòng có khay mình đang thuê. |
-| Điều khiển thủ công  | Admin, Operator           | Người vận hành gửi lệnh đến ESP32; hệ thống lưu lệnh, chờ ACK và cập nhật kết quả.                                                               | Customer không gửi được lệnh; không có ACK thì không hiển thị thành công.                                                                   |
-| Tiến độ và thu hoạch | Admin, Operator, Customer | Nhân viên cập nhật giai đoạn, lịch dự kiến và kết quả thu hoạch; Customer xem dữ liệu khay của mình.                                             | Lịch dự kiến tách biệt kết quả thực tế; người không có quyền không sửa hoặc xem chéo dữ liệu.                                               |
+| Nhóm                 | Người sử dụng             | Yêu cầu cần triển khai                                                                                                                                | Kết quả kiểm tra được                                                                                                                       |
+| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tài khoản            | Customer, Admin, Operator | Customer đăng ký, xác minh email và đăng nhập; Admin tạo, cập nhật, vô hiệu hóa tài khoản, gán vai trò và đặt lại mật khẩu.                           | Tài khoản chưa xác minh không thuê được; tài khoản bị vô hiệu hóa không đăng nhập được; mỗi vai trò chỉ thực hiện được quyền của mình.      |
+| Quản lý trang trại   | Admin, Operator, Customer | Quản lý phòng và khay; chỉ Admin quản lý gói thuê; Customer xem được gói đang hoạt động ngay cả khi chưa đăng nhập.                                   | Mã khay không trùng; phòng/khay đang có quan hệ sử dụng không bị xóa cứng; gói ngừng hoạt động không thể chọn để thuê.                      |
+| Thuê khay            | Customer, Admin, Operator | Customer gửi yêu cầu 1–5 khay; Operator/Admin duyệt hoặc từ chối, gán khay và cấp mã liên kết; Customer dùng mã để kích hoạt quyền xem.               | Không gán trùng khay; mã chỉ dùng một lần trong 24 giờ; Customer chỉ xem khay thuộc hợp đồng đang hoạt động của mình.                       |
+| Giám sát môi trường  | Admin, Operator, Customer | Đăng ký thiết bị theo phòng; nhận và lưu nhiệt độ, độ ẩm, ánh sáng từ ESP32; hiển thị số liệu và thời điểm đo; cấu hình ngưỡng và phát hiện cảnh báo. | Mẫu trùng không được lưu hai lần; dữ liệu cũ hoặc thiếu ngưỡng được hiển thị rõ; Customer chỉ thấy môi trường phòng có khay mình đang thuê. |
+| Điều khiển thủ công  | Admin, Operator           | Người vận hành gửi lệnh đến ESP32; hệ thống lưu lệnh, chờ ACK và cập nhật kết quả.                                                                    | Customer không gửi được lệnh; không có ACK thì không hiển thị thành công.                                                                   |
+| Tiến độ và thu hoạch | Admin, Operator, Customer | Nhân viên cập nhật giai đoạn, lịch dự kiến và kết quả thu hoạch; Customer xem dữ liệu khay của mình.                                                  | Lịch dự kiến tách biệt kết quả thực tế; người không có quyền không sửa hoặc xem chéo dữ liệu.                                               |
 
 **Quy tắc bắt buộc:** email duy nhất và xác minh trước khi thuê; mật khẩu hash Argon2id, tối thiểu 12 ký tự; access token 30 phút, refresh session 7 ngày; sai mật khẩu 5 lần trong 15 phút thì khóa 15 phút. Phòng/khay có lịch sử hoặc quan hệ sử dụng không xóa cứng. Một khay chỉ có tối đa một lease ACTIVE. Giao dịch thuê chỉ mô phỏng, không thu/hoàn tiền.
 
@@ -55,6 +55,7 @@ Các API bảo vệ phải kiểm tra vai trò **và quyền trên tài nguyên 
 **Quan hệ tác nhân.**
 
 ![Sơ đồ tác nhân](diagrams/so_do_tac_nhan.png)
+
 <details>
 <summary>Code PlantUML</summary>
 
@@ -72,11 +73,13 @@ Operator -- System : vận hành trang trại
 Admin -- System : quản trị hệ thống
 @enduml
 ```
+
 </details>
 
 **Use Case tổng quan.**
 
 ![Use Case tổng quan](<diagrams/uc_tong _quan.png>)
+
 <details>
 <summary>Code PlantUML</summary>
 
@@ -120,8 +123,8 @@ Admin --|> Operator
 
 @enduml
 ```
-</details>
 
+</details>
 
 **Use Case chi tiết — thuê và liên kết khay:**
 
@@ -167,8 +170,8 @@ View ..> CheckLease : <<include>>
 @enduml
 
 ```
-</details>
 
+</details>
 
 ### 4. Biểu đồ Use Case theo từng tác nhân
 
@@ -226,12 +229,12 @@ end note
 
 @enduml
 ```
+
 </details>
 
 **4.2. Nhân viên vận hành**
 
 ![Use Case nhân viên vận hành](diagrams/uc_nhan_vien.png)
-
 
 <details>
 <summary>Code PlantUML</summary>
@@ -271,6 +274,7 @@ end note
 @enduml
 
 ```
+
 </details>
 
 **4.3. Quản trị viên**
@@ -305,8 +309,8 @@ end note
 @enduml
 
 ```
-</details>
 
+</details>
 
 ### 5. Biểu đồ hoạt động của các chức năng chính
 
@@ -374,6 +378,7 @@ stop
 @enduml
 
 ```
+
 </details>
 
 **5.2. Quản lý phòng, khay, gói thuê và thiết bị**
@@ -434,6 +439,7 @@ endif
 @enduml
 
 ```
+
 </details>
 
 **5.3. Thuê và liên kết khay**
@@ -506,6 +512,7 @@ stop
 @enduml
 
 ```
+
 </details>
 
 **5.4. Giám sát môi trường và cảnh báo**
@@ -572,6 +579,7 @@ endif
 @enduml
 
 ```
+
 </details>
 
 **5.5. Điều khiển thiết bị thủ công**
@@ -628,11 +636,13 @@ endif
 @enduml
 
 ```
+
 </details>
 
 **5.6. Cập nhật tiến độ và ghi nhận thu hoạch**
 
 ![alt text](diagrams/activity_cap_nhat_tien_do.png)
+
 <details>
 <summary>Code PlantUML</summary>
 
@@ -686,6 +696,7 @@ endif
 @enduml
 
 ```
+
 </details>
 
 ### 6. Sơ đồ tuần tự
@@ -731,6 +742,7 @@ end
 @enduml
 
 ```
+
 </details>
 
 **6.2. Quản lý phòng, khay, gói thuê và thiết bị**
@@ -838,6 +850,7 @@ end
 @enduml
 
 ```
+
 </details>
 
 **6.4. Giám sát môi trường và cảnh báo**
@@ -882,6 +895,7 @@ end
 @enduml
 
 ```
+
 </details>
 
 **6.5. Điều khiển thiết bị thủ công**
@@ -931,6 +945,7 @@ end
 @enduml
 
 ```
+
 </details>
 
 **6.6. Cập nhật tiến độ và ghi nhận thu hoạch**
@@ -978,6 +993,7 @@ end
 @enduml
 
 ```
+
 </details>
 
 ### 7. Luồng dữ liệu
@@ -985,7 +1001,7 @@ end
 | Dữ liệu                                | Nguồn                                   | Nơi lưu/xử lý                                     | Nơi nhận hợp lệ                                                |
 | -------------------------------------- | --------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
 | Tài khoản, role, lease, phòng/khay/gói | Web/Mobile qua REST                     | API kiểm quyền → PostgreSQL                       | Chủ tài khoản hoặc nhân viên đúng quyền                        |
-| Telemetry nhiệt độ/độ ẩm/CO₂           | ESP32 → MQTT broker                     | API xác thực/dedupe → PostgreSQL; ngưỡng/cảnh báo | Web vận hành; Mobile Customer có khay ACTIVE trong phòng       |
+| Telemetry nhiệt độ/độ ẩm/ánh sáng      | ESP32 → MQTT broker                     | API xác thực/dedupe → PostgreSQL; ngưỡng/cảnh báo | Web vận hành; Mobile Customer có khay ACTIVE trong phòng       |
 | Lệnh và ACK                            | Web Operator/Admin → API → MQTT → ESP32 | Lưu commandId, actor, trạng thái và phản hồi      | Người vận hành được phép; Customer không nhận quyền điều khiển |
 | Tiến độ và thu hoạch                   | Web Operator/Admin                      | API kiểm trạng thái → PostgreSQL                  | Customer có khay ACTIVE và nhân viên có quyền                  |
 
@@ -1013,6 +1029,7 @@ ACTIVE --> CANCELLED : hủy theo quy trình
 @enduml
 
 ```
+
 </details>
 
 **Giai đoạn nuôi trồng:** `PREPARATION → INCUBATION → FRUITING → READY_TO_HARVEST → HARVESTED → COMPLETED`. Mọi lần chuyển lưu actor, thời điểm, ghi chú; không bỏ qua bước khi chưa có quy tắc cho phép.
@@ -1061,9 +1078,10 @@ Gateway --> Mobile : HLS URL theo quyền
 @enduml
 
 ```
+
 </details>
 
-Backend là nơi xác thực, phân quyền, kiểm tra nghiệp vụ và lưu trạng thái. Web/Mobile không tự quyết định quyền hoặc trạng thái lease. Media gateway chỉ cần khi triển khai camera. Nếu phát triển điều khiển tự động, chức năng này mặc định tắt và chỉ được bật khi ngưỡng hợp lệ, dữ liệu mới, trạng thái an toàn đã được kiểm thử và không có lệnh thủ công đang được ưu tiên.
+Backend là nơi xác thực, phân quyền, kiểm tra nghiệp vụ và lưu trạng thái. Web/Mobile không tự quyết định quyền hoặc trạng thái lease. Media gateway chỉ cần khi triển khai camera. Điều khiển quạt tự động mặc định tắt và chỉ được bật khi ngưỡng hợp lệ, dữ liệu mới, trạng thái an toàn đã được kiểm thử và không có lệnh thủ công đang được ưu tiên.
 
 ### 2. Mô hình cơ sở dữ liệu khái niệm
 
@@ -1207,6 +1225,7 @@ USER ||--o{ ENV_THRESHOLD : updates
 @enduml
 
 ```
+
 </details>
 
 Đây là mô hình **khái niệm**, không phải migration PostgreSQL cuối cùng. Các ràng buộc vật lý bắt buộc: email/mã khay/ID thiết bị duy nhất; không có hai lease ACTIVE cho cùng khay; mã liên kết một lần và hạn 24 giờ; `messageId` và `commandId` chống xử lý lặp; telemetry gắn **Device → Room**, Customer xem qua **Room → Tray → Lease**. `ENV_THRESHOLD` lưu actor và thời điểm cập nhật, ngưỡng/đơn vị hợp lệ; không lưu ngưỡng mặc định giả định.
@@ -1216,7 +1235,6 @@ USER ||--o{ ENV_THRESHOLD : updates
 | Ứng dụng           | Màn hình chính cần triển khai                                                                                                                             | Yêu cầu hiển thị                                                                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web Admin/Operator | Login, dashboard, người dùng (Admin), phòng/khay, gói (Admin), yêu cầu thuê/gán khay, thiết bị, môi trường/ngưỡng/cảnh báo, điều khiển, tiến độ/thu hoạch | Menu theo role; dữ liệu phòng và thời điểm đo rõ; lỗi và trạng thái offline/`UNCONFIGURED` dễ nhận biết; xác nhận trước lệnh hoặc thao tác phá hủy. |
-| Mobile Customer    | Đăng ký/xác minh/login, gói thuê, yêu cầu thuê, nhập mã liên kết, khay của tôi, chi tiết khay/môi trường/tiến độ/lịch thu hoạch                           | Chỉ dữ liệu của khay ACTIVE; đơn vị °C/%RH/ppm và thời điểm đo rõ; danh sách trống, mạng lỗi, mã sai/hết hạn có thông báo tiếng Việt.               |
+| Mobile Customer    | Đăng ký/xác minh/login, gói thuê, yêu cầu thuê, nhập mã liên kết, khay của tôi, chi tiết khay/môi trường/tiến độ/lịch thu hoạch                           | Chỉ dữ liệu của khay ACTIVE; đơn vị °C/%/đơn vị sáng và thời điểm đo rõ; danh sách trống, mạng lỗi, mã sai/hết hạn có thông báo tiếng Việt.         |
 
 **Điều hướng tối thiểu:** Web `Đăng nhập → Dashboard → Danh mục/Thuê/IoT/Thu hoạch`; Mobile `Đăng ký hoặc Đăng nhập → Gói thuê → Yêu cầu thuê → Liên kết → Khay của tôi → Chi tiết khay`. Giao diện bảo vệ route nhưng backend vẫn phải kiểm tra quyền ở mọi API.
-

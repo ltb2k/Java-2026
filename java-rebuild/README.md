@@ -1,18 +1,15 @@
-# Bản Node.js cũ — chỉ để tham khảo
+# Bản Express + React cũ — lưu tham khảo
 
-Thư mục này lưu phiên bản Express/PostgreSQL + React trước backend Java. Không nằm trong stack Docker hiện tại trên `develop`. Để chạy dự án chính, dùng [README gốc](../README.md) và [hướng dẫn Docker](../HUONG_DAN_CHAY.md).
+Thư mục `java-rebuild/` lưu backend Express/PostgreSQL và giao diện React trước bản Java. Không tham gia stack Docker ở gốc. Dự án hiện tại dùng [README tổng](../README.md), [backend-java](../backend-java/README.md), [frontend-web](../frontend-web/README.md), [Mobile](../mobile/README.md) và [firmware ESP32](../iot/README.md).
 
-## Nội dung
+| Thư mục | Nội dung thực tế |
+|---|---|
+| `backend/` | Express, JWT; route auth/dashboard/sensors/devices/trays/alerts; cổng mặc định 5000 |
+| `web-admin/` | React/Vite; API mặc định `http://localhost:5000/api` |
+| `database/` | Schema số SERIAL và seed giản lược của Express; thiếu nhiều bảng/cột/ràng buộc của Java hiện tại |
+| `docs/` | Ghi chú kiến trúc/cài đặt bản lưu trữ |
+| `mobile/`, `iot/esp32/` | Placeholder cũ, không có ứng dụng/firmware hiện tại |
 
-- `backend/`: Express, JWT, route auth/dashboard/sensors/devices/trays/alerts; mặc định cổng 5000.
-- `web-admin/`: React/Vite, mặc định API `http://localhost:5000/api`.
-- `database/`: schema/seed cũ của bản Express; không thay thế SQL hiện tại ở gốc repo.
-- `mobile/`, `iot/esp32/`: tài liệu khởi tạo cũ, không phải ứng dụng Flutter đang dùng ở `../mobile/`.
+Nếu nghiên cứu chạy riêng, dùng database/volume thử nghiệm riêng. Compose tại đây chỉ chạy PostgreSQL, host 5433, user/password `postgres/postgres`, database `mushroom_iot`; container `mushroom-postgres` trùng tên stack chính nên không chạy đồng thời. `.env.example` của backend cũ ghi port 5432; phải điều chỉnh theo cổng host thực tế khi dùng Compose này.
 
-## Nếu cần chạy riêng bản lưu trữ
-
-Dùng database/volume thử nghiệm riêng và dừng stack hiện tại trước. Compose trong thư mục này chỉ chạy PostgreSQL: host **5433**, container 5432, user/password `postgres/postgres`, DB `mushroom_iot`. Tên container `mushroom-postgres` trùng với stack gốc.
-
-`.env.example` của backend cũ còn ghi host port 5432; nếu chạy với Compose tại đây phải đổi `DATABASE_URL=postgresql://postgres:postgres@localhost:5433/mushroom_iot`. Cài dependency và chạy các lệnh trong đúng thư mục `java-rebuild/backend`, không tạo thư mục `backend/` ở gốc repo.
-
-Script `npm run create-admin` thuộc riêng backend cũ; nó đặt lại tài khoản demo với mật khẩu ghi cứng trong script. Không chạy script đó trên database dùng chung/production hoặc dùng nó cho bản Java. Hướng dẫn chi tiết cũ không phải bằng chứng chức năng hiện tại đã hoàn thành.
+Script `create-admin` thuộc backend cũ và đặt lại tài khoản mẫu bằng mật khẩu trong script; không dùng để khởi tạo backend Java hoặc chạy lên database đang dùng. Luồng toggle thiết bị cũ chỉ cập nhật database, không tương đương luồng FAN/MQTT/ACK hiện tại.
