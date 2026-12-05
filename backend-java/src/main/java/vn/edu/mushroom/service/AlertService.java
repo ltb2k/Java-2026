@@ -40,6 +40,11 @@ public class AlertService {
      */
     @Transactional
     public Map<String, Object> evaluateReading(Integer roomId, SensorType metric, BigDecimal value) {
+        return evaluateReading(roomId, metric, value, metric == null ? null : metric.defaultUnit());
+    }
+
+    @Transactional
+    public Map<String, Object> evaluateReading(Integer roomId, SensorType metric, BigDecimal value, String unit) {
         Map<String, Object> evalResult = new HashMap<>();
         if (roomId == null || metric == null || value == null) {
             evalResult.put("status", "SKIPPED");
@@ -54,6 +59,9 @@ public class AlertService {
         }
 
         EnvThreshold threshold = thresholdOpt.get();
+        if (!java.util.Objects.equals(threshold.getUnit(), unit)) {
+            evalResult.put("status", "UNIT_MISMATCH"); return evalResult;
+        }
         BigDecimal lower = threshold.getLowerBound();
         BigDecimal upper = threshold.getUpperBound();
 
@@ -70,8 +78,9 @@ public class AlertService {
 
         int prevCount = violation.getCount() != null ? violation.getCount() : 0;
 
+        if (violation.getLastRecordedAt() != null && violation.getLastRecordedAt().isBefore(OffsetDateTime.now().minusSeconds(90))) prevCount = 0;
         if (isViolation) {
-            int newCount = prevCount + 1;
+            int newCount = Math.max(0, prevCount) + 1;
             violation.setCount(newCount);
             violation.setLastValue(value);
             violation.setLastRecordedAt(OffsetDateTime.now());
@@ -123,20 +132,19 @@ public class AlertService {
             evalResult.put("value", value);
             return evalResult;
         } else {
-            // Normal reading
-            if (prevCount > 0) {
-                violation.setCount(0);
-                violation.setLastValue(value);
-                violation.setLastRecordedAt(OffsetDateTime.now());
-                violationRepository.save(violation);
+            // Negative counts track consecutive in-range samples; require two to resolve.
+            int normalCount = Math.max(-2, Math.min(0, prevCount) - 1);
+            violation.setCount(normalCount);
+            violation.setLastValue(value);
+            violation.setLastRecordedAt(OffsetDateTime.now());
+            violationRepository.save(violation);
+            if (normalCount <= -2) {
+                alertRepository.findActiveByRoomIdAndMetric(roomId, metric).ifPresent(activeAlert -> {
+                    activeAlert.setStatus(AlertStatus.RESOLVED);
+                    activeAlert.setResolvedAt(OffsetDateTime.now());
+                    alertRepository.save(activeAlert);
+                });
             }
-
-            // Auto-resolve any active alert
-            alertRepository.findActiveByRoomIdAndMetric(roomId, metric).ifPresent(activeAlert -> {
-                activeAlert.setStatus(AlertStatus.RESOLVED);
-                activeAlert.setResolvedAt(OffsetDateTime.now());
-                alertRepository.save(activeAlert);
-            });
 
             evalResult.put("status", "NORMAL");
             evalResult.put("metric", metric);

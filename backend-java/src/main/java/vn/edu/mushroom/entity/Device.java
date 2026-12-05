@@ -5,6 +5,7 @@ import lombok.*;
 import vn.edu.mushroom.entity.enums.DeviceStatus;
 
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "devices")
@@ -44,6 +45,13 @@ public class Device {
 
     @Column(name = "last_seen_at")
     private OffsetDateTime lastSeenAt;
+
+    @Builder.Default
+    private Boolean autoEnabled = false;
+    private BigDecimal temperatureOn;
+    private BigDecimal temperatureOff;
+    @Builder.Default
+    private Boolean manualOverride = false;
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;

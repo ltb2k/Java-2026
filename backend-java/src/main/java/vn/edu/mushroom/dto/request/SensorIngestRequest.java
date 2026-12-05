@@ -15,6 +15,7 @@ public class SensorIngestRequest {
     private SensorType sensor_type;
     private BigDecimal value;
     private String unit;
+    private String source;
     private List<SensorReadingItem> readings;
 
     @Data

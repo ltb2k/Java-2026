@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(
     name = "sensor_readings",
+    uniqueConstraints = @UniqueConstraint(name = "uq_sensor_message_id", columnNames = "message_id"),
     indexes = {
         @Index(name = "idx_sensor_time", columnList = "sensor_type, recorded_at"),
         @Index(name = "idx_sensor_room_time", columnList = "room_id, sensor_type, recorded_at")
@@ -47,6 +48,8 @@ public class SensorReading {
 
     @Column(name = "unit", length = 20)
     private String unit;
+    @Column(length = 32)
+    private String source;
 
     @Column(name = "message_id", length = 64)
     private String messageId;

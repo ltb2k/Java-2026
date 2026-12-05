@@ -58,6 +58,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/ws/iot").permitAll()
                 // Public endpoints
                 .requestMatchers(
                     "/",

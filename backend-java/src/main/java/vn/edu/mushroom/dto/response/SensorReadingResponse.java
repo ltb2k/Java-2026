@@ -22,6 +22,7 @@ public class SensorReadingResponse {
     private SensorType sensor_type;
     private BigDecimal value;
     private String unit;
+    private String source;
     private String message_id;
     private String room_name;
     private String tray_code;
@@ -37,6 +38,7 @@ public class SensorReadingResponse {
                 .sensor_type(r.getSensorType())
                 .value(r.getValue())
                 .unit(r.getUnit())
+                .source(r.getSource())
                 .message_id(r.getMessageId())
                 .room_name(r.getRoom() != null ? r.getRoom().getName() : null)
                 .tray_code(r.getTray() != null ? r.getTray().getCode() : null)

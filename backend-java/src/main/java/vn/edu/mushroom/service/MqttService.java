@@ -31,7 +31,15 @@ public class MqttService {
 
     private MqttClient client;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final Map<String, CompletableFuture<Map<String, Object>>> pendingCommands = new ConcurrentHashMap<>();
+    private record Pending(Integer deviceId, CompletableFuture<Map<String, Object>> future) {}
+    private final Map<String, Pending> pendingCommands = new ConcurrentHashMap<>();
+
+    @Autowired
+    private DevicePresenceService presenceService;
+    @Value("${app.mqtt.username:}")
+    private String username;
+    @Value("${app.mqtt.password:}")
+    private String password;
 
     @Autowired
     @Lazy
@@ -53,6 +61,10 @@ public class MqttService {
             options.setCleanSession(true);
             options.setConnectionTimeout(5);
             options.setKeepAliveInterval(30);
+            if (!username.isBlank()) {
+                options.setUserName(username);
+                options.setPassword(password.toCharArray());
+            }
 
             client.setCallback(new MqttCallbackExtended() {
                 @Override
@@ -88,6 +100,7 @@ public class MqttService {
             if (client != null && client.isConnected()) {
                 client.subscribe("mushroom/telemetry/#", 1);
                 client.subscribe("mushroom/devices/+/ack", 1);
+                client.subscribe("mushroom/devices/+/state", 1);
                 log.info("[MQTT] Subscribed to telemetry and device ACK topics.");
             }
         } catch (MqttException e) {
@@ -101,21 +114,32 @@ public class MqttService {
             @SuppressWarnings("unchecked")
             Map<String, Object> data = objectMapper.readValue(payloadStr, Map.class);
 
-            if (topic.startsWith("mushroom/telemetry")) {
-                if (sensorService != null) {
-                    sensorService.handleMqttTelemetry(data);
-                }
-            } else if (topic.contains("/ack")) {
-                String commandId = (String) data.get("command_id");
-                if (commandId != null && pendingCommands.containsKey(commandId)) {
-                    CompletableFuture<Map<String, Object>> future = pendingCommands.remove(commandId);
-                    if (future != null) {
-                        future.complete(data);
-                    }
-                }
+            if (message.isRetained()) return;
+            String[] parts = topic.split("/");
+            if (parts.length == 3 && "mushroom".equals(parts[0]) && "telemetry".equals(parts[1])) {
+                Integer id = DevicePresenceService.asId(parts[2]);
+                if (id == null || !id.equals(DevicePresenceService.asId(data.get("device_id"))))
+                    throw new IllegalArgumentException("Telemetry device_id/topic mismatch");
+                sensorService.handleMqttTelemetry(data);
+            } else if (parts.length == 4 && "mushroom".equals(parts[0]) && "devices".equals(parts[1])) {
+                Integer id = DevicePresenceService.asId(parts[2]);
+                if (id == null || !id.equals(DevicePresenceService.asId(data.get("device_id"))))
+                    throw new IllegalArgumentException("Device ID/topic mismatch");
+                if ("state".equals(parts[3])) presenceService.heartbeat(id, data);
+                else if ("ack".equals(parts[3])) acceptAck(id, data);
             }
         } catch (Exception e) {
             log.warn("[MQTT] Error processing message from topic {}: {}", topic, e.getMessage());
+        }
+    }
+
+    public void acceptAck(Integer deviceId, Map<String, Object> data) {
+        Object id = data.get("command_id");
+        Pending pending = id instanceof String ? pendingCommands.get(id) : null;
+        if (pending != null && pending.deviceId().equals(deviceId)
+                && deviceId.equals(DevicePresenceService.asId(data.get("device_id")))
+                && ("ACKED".equals(data.get("status")) || "FAILED".equals(data.get("status")))) {
+            pending.future().complete(data);
         }
     }
 
@@ -127,7 +151,8 @@ public class MqttService {
             String commandId,
             String action,
             Object payload,
-            long timeoutSeconds
+            long timeoutSeconds,
+            Integer commandSequence
     ) {
         CompletableFuture<Map<String, Object>> future = new CompletableFuture<>();
 
@@ -142,13 +167,15 @@ public class MqttService {
         try {
             Map<String, Object> msg = new HashMap<>();
             msg.put("command_id", commandId);
+            msg.put("command_seq", commandSequence);
             msg.put("action", action);
             msg.put("payload", payload);
+            msg.put("expires_at", java.time.Instant.now().plusSeconds(timeoutSeconds).getEpochSecond());
 
             String topic = "mushroom/devices/" + deviceId + "/commands";
             byte[] bytes = objectMapper.writeValueAsBytes(msg);
 
-            pendingCommands.put(commandId, future);
+            pendingCommands.put(commandId, new Pending(deviceId, future));
 
             // Timeout after specified seconds (10s)
             future.orTimeout(timeoutSeconds, TimeUnit.SECONDS)
@@ -173,6 +200,13 @@ public class MqttService {
 
     public boolean isConnected() {
         return client != null && client.isConnected();
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 5000, initialDelay = 5000)
+    public void retryInitialConnection() {
+        if (client == null || client.isConnected()) return;
+        try { client.reconnect(); }
+        catch (MqttException e) { log.debug("[MQTT] Reconnect pending: {}", e.getReasonCode()); }
     }
 
     @PreDestroy

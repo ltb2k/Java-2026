@@ -13,7 +13,7 @@ import vn.edu.mushroom.config.JwtAuthFilter.UserPrincipal;
 import vn.edu.mushroom.dto.request.DeviceCommandRequest;
 import vn.edu.mushroom.dto.request.DeviceRequest;
 import vn.edu.mushroom.dto.response.DeviceResponse;
-import vn.edu.mushroom.entity.DeviceCommand;
+import vn.edu.mushroom.dto.response.DeviceCommandResponse;
 import vn.edu.mushroom.entity.enums.DeviceStatus;
 import vn.edu.mushroom.service.DeviceService;
 
@@ -84,8 +84,8 @@ public class DeviceController {
 
     @GetMapping("/{id}/commands")
     @Operation(summary = "Lịch sử các lệnh điều khiển đã gửi cho thiết bị")
-    public ResponseEntity<List<DeviceCommand>> getCommands(@PathVariable Integer id) {
-        List<DeviceCommand> history = deviceService.getDeviceCommandHistory(id);
+    public ResponseEntity<List<DeviceCommandResponse>> getCommands(@PathVariable Integer id) {
+        List<DeviceCommandResponse> history = deviceService.getDeviceCommandHistory(id);
         return ResponseEntity.ok(history);
     }
 }

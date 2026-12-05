@@ -81,5 +81,11 @@ public class DashboardSummaryResponse {
         private BigDecimal value;
         private String unit;
         private OffsetDateTime recorded_at;
+        private boolean stale;
+        private String threshold_status;
+        private String source;
+        public MetricValue(BigDecimal value, String unit, OffsetDateTime recordedAt) {
+            this.value = value; this.unit = unit; this.recorded_at = recordedAt;
+        }
     }
 }

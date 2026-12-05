@@ -11,6 +11,8 @@ import java.util.Optional;
 
 @Repository
 public interface DeviceCommandRepository extends JpaRepository<DeviceCommand, Integer> {
+    boolean existsByDeviceIdAndStatus(Integer deviceId, vn.edu.mushroom.entity.enums.CommandStatus status);
+    List<DeviceCommand> findByStatusAndCreatedAtBefore(vn.edu.mushroom.entity.enums.CommandStatus status, java.time.OffsetDateTime cutoff);
     Optional<DeviceCommand> findByCommandId(String commandId);
 
     @Query("SELECT dc FROM DeviceCommand dc " +

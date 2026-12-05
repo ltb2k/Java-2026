@@ -35,6 +35,8 @@ class AlertServiceTest {
 
     @Autowired
     private SensorService sensorService;
+    @Autowired
+    private vn.edu.mushroom.repository.DeviceRepository deviceRepository;
 
     @Autowired
     private RoomRepository roomRepository;
@@ -74,9 +76,12 @@ class AlertServiceTest {
 
     @Test
     void lightReadingsAreIndependentOfHistoricalCo2() {
-        sensorService.handleMqttTelemetry(Map.of("room_id", room.getId(), "metric", "CO2", "value", 600));
+        var sensor = deviceRepository.save(vn.edu.mushroom.entity.Device.builder().name("Sensor")
+                .deviceType("SENSOR").room(room).build());
+        assertThrows(RuntimeException.class, () -> sensorService.handleMqttTelemetry(Map.of(
+                "device_id", sensor.getId(), "message_id", "old-co2", "metric", "CO2", "value", 600)));
         assertNull(sensorService.getLatestReadings(room.getId()).getLight());
-        sensorService.handleMqttTelemetry(Map.of("room_id", room.getId(), "metric", "LIGHT", "value", 250));
+        sensorService.handleMqttTelemetry(Map.of("device_id", sensor.getId(), "message_id", "new-light", "metric", "LIGHT", "value", 250));
         var light = sensorService.getLatestReadings(room.getId()).getLight();
         assertEquals(0, light.getValue().compareTo(new BigDecimal("250")));
         assertEquals("lux", light.getUnit());
@@ -125,6 +130,9 @@ class AlertServiceTest {
         // Sample 3: back to normal 25 °C
         Map<String, Object> normalResult = alertService.evaluateReading(room.getId(), SensorType.TEMPERATURE, new BigDecimal("25.0"));
         assertEquals("NORMAL", normalResult.get("status"));
+
+        assertEquals(AlertStatus.ACTIVE, alertRepository.findAll().get(0).getStatus(), "One normal sample must not resolve the alert");
+        alertService.evaluateReading(room.getId(), SensorType.TEMPERATURE, new BigDecimal("25.0"));
 
         List<Alert> alerts = alertRepository.findAll();
         assertEquals(1, alerts.size());

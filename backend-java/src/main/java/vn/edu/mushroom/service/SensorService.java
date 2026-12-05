@@ -29,6 +29,8 @@ public class SensorService {
     private final DeviceRepository deviceRepository;
     private final RentalRepository rentalRepository;
     private final AlertService alertService;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    private final EnvThresholdRepository thresholdRepository;
 
     @Transactional
     public Map<String, Object> ingestReading(SensorIngestRequest request) {
@@ -69,6 +71,14 @@ public class SensorService {
         }
 
         Room room = roomId != null ? roomRepository.findById(roomId).orElse(null) : null;
+        if (room == null) throw AppException.badRequest("Cần phòng trồng hợp lệ cho số đo");
+        if (device != null && (device.getRoom() == null || !device.getRoom().getId().equals(roomId)))
+            throw AppException.badRequest("Thiết bị không thuộc phòng gửi số đo");
+        if (value.abs().compareTo(new BigDecimal("99999999")) > 0
+                || (metric == SensorType.TEMPERATURE && (value.doubleValue() < -40 || value.doubleValue() > 80))
+                || (metric == SensorType.HUMIDITY && (value.doubleValue() < 0 || value.doubleValue() > 100))
+                || (metric == SensorType.LIGHT && value.signum() < 0))
+            throw AppException.badRequest("Giá trị cảm biến ngoài phạm vi hợp lệ");
 
         String unit = request.getUnit();
         if (unit == null || unit.isBlank()) {
@@ -82,15 +92,17 @@ public class SensorService {
                 .sensorType(metric)
                 .value(value)
                 .unit(unit)
+                .source(request.getSource())
                 .messageId(request.getMessage_id() != null ? request.getMessage_id().trim() : null)
                 .build();
 
         SensorReading saved = sensorReadingRepository.save(reading);
+        events.publishEvent(new vn.edu.mushroom.iot.IotChanged(room.getId(), "telemetry"));
 
         // Evaluate against 2-consecutive-sample alert rules
         Map<String, Object> evalResult = null;
         if (room != null) {
-            evalResult = alertService.evaluateReading(room.getId(), metric, value);
+            evalResult = alertService.evaluateReading(room.getId(), metric, value, unit);
         }
 
         response.put("reading", SensorReadingResponse.fromEntity(saved));
@@ -103,56 +115,45 @@ public class SensorService {
      */
     @Transactional
     public void handleMqttTelemetry(Map<String, Object> data) {
-        Integer roomId = parseInteger(data.get("room_id"));
-        Integer trayId = parseInteger(data.get("tray_id"));
         Integer deviceId = parseInteger(data.get("device_id"));
-        String messageId = (String) data.get("message_id");
-
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> readingsList = (List<Map<String, Object>>) data.get("readings");
-
-        if (readingsList != null && !readingsList.isEmpty()) {
-            for (Map<String, Object> item : readingsList) {
-                String metricStr = (String) (item.containsKey("metric") ? item.get("metric") : item.get("sensor_type"));
-                BigDecimal val = parseBigDecimal(item.get("value"));
-                String unit = (String) item.get("unit");
-
-                if (metricStr != null && val != null) {
-                    try {
-                        SensorType type = SensorType.valueOf(metricStr.toUpperCase());
-                        SensorIngestRequest req = new SensorIngestRequest();
-                        req.setRoom_id(roomId);
-                        req.setTray_id(trayId);
-                        req.setDevice_id(deviceId);
-                        req.setMessage_id(messageId != null ? messageId + "_" + type.name() : null);
-                        req.setSensor_type(type);
-                        req.setValue(val);
-                        req.setUnit(unit);
-                        ingestReading(req);
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-        } else {
-            String metricStr = (String) (data.containsKey("metric") ? data.get("metric") : data.get("sensor_type"));
-            BigDecimal val = parseBigDecimal(data.get("value"));
-            String unit = (String) data.get("unit");
-
-            if (metricStr != null && val != null) {
-                try {
-                    SensorType type = SensorType.valueOf(metricStr.toUpperCase());
-                    SensorIngestRequest req = new SensorIngestRequest();
-                    req.setRoom_id(roomId);
-                    req.setTray_id(trayId);
-                    req.setDevice_id(deviceId);
-                    req.setMessage_id(messageId);
-                    req.setSensor_type(type);
-                    req.setValue(val);
-                    req.setUnit(unit);
-                    ingestReading(req);
-                } catch (Exception ignored) {
-                }
-            }
+        if (deviceId == null) throw AppException.badRequest("device_id là bắt buộc");
+        Device device = deviceRepository.findForUpdate(deviceId)
+                .orElseThrow(() -> AppException.notFound("Thiết bị chưa đăng ký"));
+        if (device.getRoom() == null || !"SENSOR".equalsIgnoreCase(device.getDeviceType()))
+            throw AppException.badRequest("Telemetry phải đến từ SENSOR đã gán phòng");
+        if (data.containsKey("room_id") && !device.getRoom().getId().equals(parseInteger(data.get("room_id"))))
+            throw AppException.badRequest("room_id không khớp thiết bị đã đăng ký");
+        Object rawId = data.get("message_id");
+        if (!(rawId instanceof String messageId) || !messageId.matches("[A-Za-z0-9_-]{1,40}"))
+            throw AppException.badRequest("message_id cần 1–40 ký tự chữ/số/_/-");
+        List<?> items = data.get("readings") instanceof List<?> list ? list : List.of(data);
+        if (items.isEmpty() || items.size() > 3) throw AppException.badRequest("Cần 1–3 chỉ số môi trường");
+        Set<SensorType> seen = new HashSet<>();
+        for (Object item : items) {
+            if (!(item instanceof Map<?, ?> reading)) throw AppException.badRequest("Mẫu số đo không hợp lệ");
+            Object rawType = reading.containsKey("sensor_type") ? reading.get("sensor_type") : reading.get("metric");
+            SensorType type;
+            try { type = SensorType.valueOf(String.valueOf(rawType).toUpperCase(Locale.ROOT)); }
+            catch (RuntimeException ex) { throw AppException.badRequest("Loại cảm biến không hợp lệ"); }
+            if (type == SensorType.CO2 || !seen.add(type)) throw AppException.badRequest("Chỉ số không hỗ trợ hoặc bị lặp");
+            BigDecimal value = parseBigDecimal(reading.get("value"));
+            if (value == null) throw AppException.badRequest("value phải là số hữu hạn");
+            String unit = reading.get("unit") == null ? type.defaultUnit() : reading.get("unit").toString();
+            boolean validUnit = type.defaultUnit().equals(unit)
+                    || (type == SensorType.LIGHT && Set.of("adc", "%").contains(unit));
+            if (!validUnit) throw AppException.badRequest("Đơn vị cảm biến không hợp lệ");
+            String source = reading.get("source") == null ? "UNKNOWN" : reading.get("source").toString();
+            if (!Set.of("UNKNOWN", "DHT22", "SUBSTRATE_PROBE", "LDR_RELATIVE", "BH1750").contains(source))
+                throw AppException.badRequest("Nguồn số đo không hỗ trợ");
+            if (("LDR_RELATIVE".equals(source) && !"%".equals(unit))
+                    || ("BH1750".equals(source) && !"lux".equals(unit))
+                    || ("%".equals(unit) && (value.doubleValue() < 0 || value.doubleValue() > 100)))
+                throw AppException.badRequest("Đơn vị hoặc giá trị không khớp nguồn cảm biến");
+            SensorIngestRequest req = new SensorIngestRequest();
+            req.setRoom_id(device.getRoom().getId()); req.setDevice_id(deviceId);
+            req.setMessage_id(deviceId + "_" + messageId + "_" + type.name());
+            req.setSensor_type(type); req.setValue(value); req.setUnit(unit); req.setSource(source);
+            ingestReading(req);
         }
     }
 
@@ -199,14 +200,14 @@ public class SensorService {
         Optional<SensorReading> tempOpt = sensorReadingRepository.findLatestBySensorTypeAndRoomId(SensorType.TEMPERATURE, roomId);
         if (tempOpt.isPresent()) {
             SensorReading r = tempOpt.get();
-            stats.setTemperature(new DashboardSummaryResponse.MetricValue(r.getValue(), r.getUnit(), r.getRecordedAt()));
+            stats.setTemperature(metricValue(r));
             latestTime = r.getRecordedAt();
         }
 
         Optional<SensorReading> humOpt = sensorReadingRepository.findLatestBySensorTypeAndRoomId(SensorType.HUMIDITY, roomId);
         if (humOpt.isPresent()) {
             SensorReading r = humOpt.get();
-            stats.setHumidity(new DashboardSummaryResponse.MetricValue(r.getValue(), r.getUnit(), r.getRecordedAt()));
+            stats.setHumidity(metricValue(r));
             if (latestTime == null || r.getRecordedAt().isAfter(latestTime)) {
                 latestTime = r.getRecordedAt();
             }
@@ -215,7 +216,7 @@ public class SensorService {
         Optional<SensorReading> lightOpt = sensorReadingRepository.findLatestBySensorTypeAndRoomId(SensorType.LIGHT, roomId);
         if (lightOpt.isPresent()) {
             SensorReading r = lightOpt.get();
-            stats.setLight(new DashboardSummaryResponse.MetricValue(r.getValue(), r.getUnit(), r.getRecordedAt()));
+            stats.setLight(metricValue(r));
             if (latestTime == null || r.getRecordedAt().isAfter(latestTime)) {
                 latestTime = r.getRecordedAt();
             }
@@ -225,18 +226,22 @@ public class SensorService {
         return stats;
     }
 
+    private DashboardSummaryResponse.MetricValue metricValue(SensorReading r) {
+        var result = new DashboardSummaryResponse.MetricValue(r.getValue(), r.getUnit(), r.getRecordedAt());
+        result.setStale(r.getRecordedAt().isBefore(OffsetDateTime.now().minusSeconds(90)));
+        result.setSource(r.getSource());
+        result.setThreshold_status(thresholdRepository.findByMetric(r.getSensorType())
+                .filter(t -> Objects.equals(t.getUnit(), r.getUnit())).isPresent() ? "CONFIGURED" : "UNCONFIGURED");
+        return result;
+    }
+
     private Integer parseInteger(Object val) {
-        if (val instanceof Integer) return (Integer) val;
-        if (val instanceof Number) return ((Number) val).intValue();
-        if (val instanceof String) {
-            try { return Integer.parseInt((String) val); } catch (Exception e) { return null; }
-        }
-        return null;
+        return DevicePresenceService.asId(val);
     }
 
     private BigDecimal parseBigDecimal(Object val) {
         if (val instanceof BigDecimal) return (BigDecimal) val;
-        if (val instanceof Number) return BigDecimal.valueOf(((Number) val).doubleValue());
+        if (val instanceof Number n && Double.isFinite(n.doubleValue())) return BigDecimal.valueOf(n.doubleValue());
         if (val instanceof String) {
             try { return new BigDecimal((String) val); } catch (Exception e) { return null; }
         }

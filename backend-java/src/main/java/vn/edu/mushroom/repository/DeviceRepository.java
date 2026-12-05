@@ -8,9 +8,18 @@ import vn.edu.mushroom.entity.Device;
 import vn.edu.mushroom.entity.enums.DeviceStatus;
 
 import java.util.List;
+import java.util.Optional;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 @Repository
 public interface DeviceRepository extends JpaRepository<Device, Integer> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Device d WHERE d.id = :id")
+    Optional<Device> findForUpdate(@Param("id") Integer id);
+
+    @Query("SELECT d.id FROM Device d WHERE (d.lastSeenAt IS NULL OR d.lastSeenAt < :cutoff) AND d.status <> vn.edu.mushroom.entity.enums.DeviceStatus.OFFLINE")
+    List<Integer> findStaleIds(@Param("cutoff") java.time.OffsetDateTime cutoff);
     long countByRoomId(Integer roomId);
     long countByIsOnTrue();
 
