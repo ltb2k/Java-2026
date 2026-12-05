@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS devices (
   is_on BOOLEAN NOT NULL DEFAULT FALSE,
   status VARCHAR(30) NOT NULL DEFAULT 'ONLINE' CHECK (status IN ('ONLINE','OFFLINE','ERROR')),
   last_seen_at TIMESTAMP WITH TIME ZONE,
+  auto_enabled BOOLEAN DEFAULT FALSE, temperature_on NUMERIC(38,2), temperature_off NUMERIC(38,2),
+  manual_override BOOLEAN DEFAULT FALSE,
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS device_commands (
@@ -102,9 +104,10 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
   room_id INTEGER REFERENCES rooms(id), tray_id INTEGER REFERENCES trays(id),
   device_id INTEGER REFERENCES devices(id),
   sensor_type VARCHAR(30) NOT NULL CHECK (sensor_type IN ('TEMPERATURE','HUMIDITY','LIGHT','CO2')),
-  value NUMERIC(10,2) NOT NULL, unit VARCHAR(20), message_id VARCHAR(64),
+  value NUMERIC(10,2) NOT NULL, unit VARCHAR(20), source VARCHAR(32), message_id VARCHAR(64),
   recorded_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sensor_message_id ON sensor_readings(message_id);
 CREATE INDEX IF NOT EXISTS idx_sensor_time ON sensor_readings (sensor_type, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_sensor_room_time ON sensor_readings (room_id, sensor_type, recorded_at);
 CREATE TABLE IF NOT EXISTS env_thresholds (
